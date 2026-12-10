@@ -144,7 +144,7 @@ public:
  void master(float v){master_.store(std::clamp(v,0.f,1.f));}
  void cross(float v){cross_.store(std::clamp(v,0.f,1.f));}
  void startRec(){recRead_.store(0);recWrite_.store(0);recDroppedFrames_.store(0);recording_.store(true);}
- void stopRec(){recording_.store(false);}
+ void stopRec(){recording_.store(false,std::memory_order_release);while(recCallbackInFlight_.load(std::memory_order_acquire)!=0)std::this_thread::sleep_for(std::chrono::milliseconds(1));}
  uint64_t recordingDroppedFrames()const{return recDroppedFrames_.load(std::memory_order_acquire);}
  int readRec(JNIEnv*e,jfloatArray dst,int maxFrames){
   if(!dst||maxFrames<=0)return 0;uint64_t r=recRead_.load(),w=recWrite_.load(std::memory_order_acquire);
@@ -154,6 +154,7 @@ public:
   recRead_.store(r+n,std::memory_order_release);return n;
  }
  oboe::DataCallbackResult onAudioReady(oboe::AudioStream*s,void*data,int32_t nFrames)override{
+  recCallbackInFlight_.fetch_add(1,std::memory_order_acq_rel);
   auto*out=(float*)data;int outRate=s->getSampleRate();float masterGain=master_.load(),f=cross_.load();
   float lCross=std::cos(f*1.57079632679f),rCross=std::sin(f*1.57079632679f);
   float a=1-std::exp(-2*3.14159265f*220/outRate),b=1-std::exp(-2*3.14159265f*2600/outRate);
@@ -192,6 +193,7 @@ public:
    recWrite_.store(w+can,std::memory_order_release);
    if(can<nFrames)recDroppedFrames_.fetch_add((uint64_t)(nFrames-can),std::memory_order_relaxed);
   }
+  recCallbackInFlight_.fetch_sub(1,std::memory_order_release);
   return oboe::DataCallbackResult::Continue;
  }
 private:
@@ -222,7 +224,7 @@ private:
  }
  std::array<Deck,N>decks_{};std::shared_ptr<oboe::AudioStream>stream_;
  std::atomic<float>master_{.9f},cross_{.5f};
- std::array<float,REC_CAP*2>record_{};std::atomic<uint64_t>recWrite_{0},recRead_{0},recDroppedFrames_{0};std::atomic<bool>recording_{false};
+ std::array<float,REC_CAP*2>record_{};std::atomic<uint64_t>recWrite_{0},recRead_{0},recDroppedFrames_{0};std::atomic<uint32_t>recCallbackInFlight_{0};std::atomic<bool>recording_{false};
 };
 std::mutex mutex_;std::unique_ptr<Engine>engine;
 Engine* get(){if(!engine)engine=std::make_unique<Engine>();return engine.get();}
