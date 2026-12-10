@@ -79,7 +79,7 @@ object AudioFileDecoder {
                         outputRate = format.getInteger(MediaFormat.KEY_SAMPLE_RATE)
                         outputChannels = format.getInteger(MediaFormat.KEY_CHANNEL_COUNT)
                         pcmEncoding = if (format.containsKey(MediaFormat.KEY_PCM_ENCODING))
-                            format.getInteger(MediaFormat.KEY_PCM_ENCODING) else MediaFormat.ENCODING_PCM_16BIT
+                            format.getInteger(MediaFormat.KEY_PCM_ENCODING) else AudioFormat.ENCODING_PCM_16BIT
                     }
                     else -> if (outputIndex >= 0) {
                         val buffer = codec.getOutputBuffer(outputIndex)
@@ -135,7 +135,7 @@ object AudioFileDecoder {
 
     private fun readSample(buffer: java.nio.ByteBuffer, sampleIndex: Int, bytesPerSample: Int, encoding: Int): Float {
         val offset = buffer.position() + sampleIndex * bytesPerSample
-        return if (encoding == MediaFormat.ENCODING_PCM_FLOAT) {
+        return if (encoding == AudioFormat.ENCODING_PCM_FLOAT) {
             buffer.getFloat(offset).coerceIn(-1f, 1f)
         } else {
             buffer.getShort(offset).toFloat() / 32768f
