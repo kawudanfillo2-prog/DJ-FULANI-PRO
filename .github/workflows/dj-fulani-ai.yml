@@ -1,0 +1,62 @@
+name: DJ FULANI AI
+
+on:
+  pull_request:
+    paths:
+      - "DJ-FULANI-AI/**"
+      - ".github/workflows/dj-fulani-ai.yml"
+  push:
+    branches:
+      - feature/dj-fulani-ai-foundation
+    paths:
+      - "DJ-FULANI-AI/**"
+      - ".github/workflows/dj-fulani-ai.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  backend-tests:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: DJ-FULANI-AI/ai-server
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: DJ-FULANI-AI/ai-server/requirements.txt
+      - name: Install system audio libraries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg libsndfile1
+      - run: pip install -r requirements.txt
+      - run: pytest -q
+
+  android-debug-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: android-actions/setup-android@v3
+      - name: Install Android native build tools
+        run: sdkmanager "platforms;android-35" "build-tools;35.0.0" "ndk;27.2.12479018" "cmake;3.22.1"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+      - name: Assemble debug APK
+        working-directory: DJ-FULANI-AI/android-app
+        run: gradle --no-daemon assembleDebug
+      - name: Upload debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: DJ-FULANI-AI-debug
+          path: DJ-FULANI-AI/android-app/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14
