@@ -20,5 +20,6 @@ internal object NativeAudioBridge {
     external fun nativeSetCrossfader(value: Float)
     external fun nativeStartRecording()
     external fun nativeStopRecording()
+    external fun nativeGetRecordingDroppedFrames(): Long
     external fun nativeReadRecording(destination: FloatArray, maxFrames: Int): Int
 }
