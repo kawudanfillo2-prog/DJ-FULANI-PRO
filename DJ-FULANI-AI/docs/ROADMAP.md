@@ -6,11 +6,13 @@
 - [x] Android Song/Beat pickers and HTTPS upload to cloud analysis API.
 - [x] Python unit tests and GitHub Actions test workflow.
 - [x] Initial C++20/Oboe dual-deck PCM mixer scaffold and Kotlin JNI wrapper.
+- [x] Android MediaExtractor/MediaCodec short-preview decode and per-deck load/play/stop controls.
 - [ ] Run CI successfully and add Android Gradle/NDK build validation.
+- [ ] Replace short preview buffers with safe full-track PCM streaming/ring buffers.
+- [ ] Add safe deck-buffer swapping and robust resampling.
 - [ ] Add API authentication, cloud job queue, private storage and retention/deletion controls.
 - [ ] Integrate validated beat/downbeat model after license review.
 - [ ] Train/evaluate kick/snare classifier on labeled audio.
-- [ ] Add MediaCodec decoding, resampling and bounded PCM streaming with safe deck-buffer replacement.
 - [ ] Implement pitch-preserving time stretch and BPM/phase synchronization.
 - [ ] Add shared-clock phase lock and smooth drift correction.
 - [ ] Add crossfader, meters, limiter, vocal separation and replacement mix.
