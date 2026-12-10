@@ -1,0 +1,33 @@
+name: DJ FULANI AI Python tests
+
+on:
+  pull_request:
+    paths:
+      - "DJ-FULANI-AI/ai-server/**"
+      - ".github/workflows/dj-fulani-ai-tests.yml"
+  push:
+    branches:
+      - "feature/dj-fulani-ai-foundation"
+    paths:
+      - "DJ-FULANI-AI/ai-server/**"
+      - ".github/workflows/dj-fulani-ai-tests.yml"
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: DJ-FULANI-AI/ai-server
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: DJ-FULANI-AI/ai-server/requirements.txt
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+      - name: Run tests
+        run: pytest -q
