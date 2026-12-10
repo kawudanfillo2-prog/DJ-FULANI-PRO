@@ -30,7 +30,7 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements.txt
       - name: Run tests
-        run: pytest -q
+        run: python -m pytest -q
 
   android-debug-build:
     runs-on: ubuntu-latest
