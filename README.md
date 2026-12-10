@@ -27,22 +27,28 @@ This milestone replaces the first MediaPlayer-based four-deck screen with Androi
 ## Known limitations — not yet a complete professional DJ engine
 - AUTO BPM estimates tempo from a decoded audio preview and estimates an initial beat anchor. It is not yet a commercial-grade phrase-aware beat-grid/downbeat detector; verify and adjust the beat marker on complex, live, half-time or syncopated tracks.
 - Beat sync applies the master-to-target BPM ratio without double-applying the target pitch setting, and aligns the target's current beat phase while preserving its current musical section. It still uses independent Media3 player clocks and user-set beat markers, so it is not sample-accurate sync.
-- Audio decks now decode to PCM off the real-time thread and feed one shared Oboe output callback. SoundTouch 2.4.1 time-stretch is applied per deck so tempo matching can preserve musical pitch. The streams share one device output clock; hardware/device timing and beat-grid accuracy still require physical-device testing.
+- Audio decks decode to PCM off the real-time thread and feed one shared Oboe output callback. SoundTouch 2.4.1 time-stretch is applied per deck so tempo matching can preserve musical pitch. The streams share one device output clock; hardware/device timing and beat-grid accuracy still require physical-device testing.
+- Master recording tracks audio frames dropped when its in-memory ring buffer is full. The app reports an estimated lost-audio duration after recording; this is a diagnostic warning, not audio recovery.
 - The waveform currently shows a decoded amplitude overview, not a continuously scrolling, multicolor, beat-quantized waveform display.
-- Master-output WAV recording and a separate Video DJ playback screen are now included. Jog-wheel touch scratching, more advanced echo/delay/flanger/filter DSP, sampler slicing, vocal/instrument stem separation, headphone cue routing, advanced library management and the full multi-screen djay-style layout remain future milestones.
+- Master-output WAV recording and a separate Video DJ playback screen are included. Jog-wheel touch scratching, more advanced echo/delay/flanger/filter DSP, sampler slicing, headphone cue routing, advanced library management and the full multi-screen djay-style layout remain future milestones. On-device vocal/instrument stem separation is implemented as an optional Demucs screen (see below).
 - Four simultaneous video decoders may exceed a phone's hardware decoder limits. Audio-only decks are recommended for performance on mid-range phones.
 
-## Stem separation\n- Demucs v4.1.0 htdemucs_6s is an optional on-device six-stem engine. Its approximately 55 MB model is downloaded only when requested; it is not bundled inside the APK.\n- Outputs: drums, bass, other, vocals, guitar, piano and a combined Instrumental WAV without vocals. Files are copied to Music / DJ FULANI PRO / Separated.\n- Requires arm64-v8a and Android 10 / API 29 or newer. It uses one segment worker below 8 GB RAM and two at or above 8 GB. Processing is memory-intensive and performance depends on the phone.\n\n## Tempo processing and licensing
+## Stem separation
+- Demucs v4.1.0 htdemucs_6s is an optional on-device six-stem engine. Its approximately 55 MB model is downloaded only when requested; it is not bundled inside the APK.
+- Outputs: drums, bass, other, vocals, guitar, piano and a combined Instrumental WAV without vocals. Files are copied to Music / DJ FULANI PRO / Separated.
+- Requires arm64-v8a and Android 10 / API 29 or newer. It uses one segment worker below 8 GB RAM and two at or above 8 GB. Processing is memory-intensive and performance depends on the phone.
+
+## Tempo processing and licensing
 - SoundTouch 2.4.1 is used for independent tempo adjustment while preserving pitch. SoundTouch is licensed under LGPL-2.1; see `THIRD_PARTY_NOTICES.md` and the upstream source.
 
 ## Technology
 - Kotlin Android application
 - AndroidX Media3 ExoPlayer 1.11.1 for local audio/video media playback
 - Android audio effects API for basic EQ, preset reverb and bass boost where supported
-- Planned next core engine: C++ with Google Oboe for shared low-latency mixing and DSP
+- C++20 native audio engine using Google Oboe for shared low-latency mixing, deck DSP and master recording
 
 ## Build
-Open this repository in Android Studio with JDK 17 and Android SDK 36, sync Gradle, and build the `app` module. GitHub Actions also builds a debug APK on each push to `main`.
+Open this repository in Android Studio with JDK 17 and Android SDK 36, sync Gradle, and build the `app` module. GitHub Actions also builds a debug APK on each push to `main`; the workflow uploads `DJ-FULANI-PRO-debug` as a downloadable artifact when the build succeeds.
 
 ## APK note
 APK size is not a quality target. The app should include only codecs, effects and assets it actually uses; adding unused files merely to make the APK 300 MB would make installation and updates slower without improving sound or mixing quality.
