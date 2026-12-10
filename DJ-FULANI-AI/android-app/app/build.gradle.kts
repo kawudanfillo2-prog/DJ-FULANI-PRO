@@ -13,12 +13,22 @@ android {
         minSdk = 26
         targetSdk = 35
         versionCode = 1
-        versionName = "0.2.0"
+        versionName = "0.2.1"
         externalNativeBuild {
             cmake {
                 cppFlags += listOf("-std=c++20")
             }
         }
+    }
+
+    // Keep Java and Kotlin bytecode targets aligned for AGP/Kotlin validation.
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+
+    kotlinOptions {
+        jvmTarget = "17"
     }
 
     buildFeatures {
