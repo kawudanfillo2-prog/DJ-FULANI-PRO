@@ -12,8 +12,12 @@ on:
       - "DJ-FULANI-AI/**"
       - ".github/workflows/dj-fulani-ai-tests.yml"
 
+permissions:
+  contents: read
+
 jobs:
   python-tests:
+    name: AI server tests
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -33,6 +37,7 @@ jobs:
         run: python -m pytest -q
 
   android-debug-build:
+    name: Android debug APK
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -54,4 +59,11 @@ jobs:
           gradle-version: "8.9"
       - name: Build Android debug APK
         working-directory: DJ-FULANI-AI/android-app
-        run: gradle :app:assembleDebug
+        run: gradle --no-daemon :app:assembleDebug
+      - name: Upload debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: DJ-FULANI-AI-debug
+          path: DJ-FULANI-AI/android-app/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14
