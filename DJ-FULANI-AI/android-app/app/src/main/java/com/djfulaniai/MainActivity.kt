@@ -1,0 +1,165 @@
+package com.djfulaniai
+
+import android.net.Uri
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import org.json.JSONObject
+
+private val SongCyan = Color(0xFF00BCD4)
+private val BeatAmber = Color(0xFFFFA000)
+private val AiPurple = Color(0xFF7E57C2)
+private val ReadyGreen = Color(0xFF2E7D32)
+private val ErrorRed = Color(0xFFC62828)
+
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        setContent { MaterialTheme { DjFulaniScreen() } }
+    }
+
+    @Composable
+    private fun DjFulaniScreen() {
+        var apiUrl by remember { mutableStateOf("https://your-api-host.example") }
+        var songUri by remember { mutableStateOf<Uri?>(null) }
+        var beatUri by remember { mutableStateOf<Uri?>(null) }
+        var songName by remember { mutableStateOf("No song selected") }
+        var beatName by remember { mutableStateOf("No beat selected") }
+        var responseText by remember { mutableStateOf("Select a song and a beat to begin.") }
+        var busy by remember { mutableStateOf(false) }
+        var isError by remember { mutableStateOf(false) }
+        val scope = rememberCoroutineScope()
+
+        val songPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+            if (uri != null) {
+                contentResolver.takePersistableUriPermission(uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                songUri = uri
+                songName = displayName(uri)
+                responseText = "Song ready for cloud analysis."
+            }
+        }
+        val beatPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+            if (uri != null) {
+                contentResolver.takePersistableUriPermission(uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                beatUri = uri
+                beatName = displayName(uri)
+                responseText = "Beat ready for cloud analysis."
+            }
+        }
+
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            Text("DJ FULANI AI", style = MaterialTheme.typography.headlineMedium, color = AiPurple)
+            Text("ONLINE SMART SONG + BEAT ANALYSIS", style = MaterialTheme.typography.labelMedium)
+            OutlinedTextField(
+                value = apiUrl, onValueChange = { apiUrl = it.trim() },
+                label = { Text("Secure AI server URL (HTTPS)") },
+                modifier = Modifier.fillMaxWidth(), singleLine = true
+            )
+            DeckCard("SONG DECK", songName, SongCyan, "Choose Song") { songPicker.launch(arrayOf("audio/*")) }
+            DeckCard("BEAT DECK", beatName, BeatAmber, "Choose Beat") { beatPicker.launch(arrayOf("audio/*")) }
+            Button(
+                onClick = {
+                    val s = songUri
+                    val b = beatUri
+                    if (s == null || b == null) {
+                        isError = true
+                        responseText = "Choose both the song and beat first."
+                    } else if (!apiUrl.startsWith("https://")) {
+                        isError = true
+                        responseText = "Use a valid HTTPS server URL. HTTP is disabled for security."
+                    } else {
+                        scope.launch {
+                            busy = true
+                            isError = false
+                            responseText = "Uploading tracks securely for AI analysis…"
+                            try {
+                                val result = withContext(Dispatchers.IO) { uploadPair(apiUrl.trimEnd('/'), s, b) }
+                                responseText = JSONObject(result).toString(2)
+                            } catch (e: Exception) {
+                                isError = true
+                                responseText = "Analysis failed: ${e.message ?: "Network or server error"}"
+                            } finally { busy = false }
+                        }
+                    }
+                },
+                enabled = !busy,
+                modifier = Modifier.fillMaxWidth(),
+                colors = ButtonDefaults.buttonColors(containerColor = AiPurple)
+            ) { Text(if (busy) "ANALYZING ONLINE…" else "AI ANALYZE SONG + BEAT") }
+
+            Card(colors = CardDefaults.cardColors(containerColor = if (isError) ErrorRed.copy(alpha = .08f) else ReadyGreen.copy(alpha = .08f))) {
+                Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(if (isError) "CHECK REQUIRED" else "AI ANALYSIS STATUS", color = if (isError) ErrorRed else ReadyGreen, style = MaterialTheme.typography.titleSmall)
+                    Text(responseText)
+                }
+            }
+            Text("Note: this version uploads and analyzes files. It does not yet play, mix, time-stretch or live-sync audio.", style = MaterialTheme.typography.bodySmall, color = Color.Gray)
+        }
+    }
+
+    @Composable
+    private fun DeckCard(title: String, file: String, color: Color, action: String, onClick: () -> Unit) {
+        Card(colors = CardDefaults.cardColors(containerColor = color.copy(alpha = .10f))) {
+            Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(title, color = color, style = MaterialTheme.typography.titleMedium)
+                Text(file, style = MaterialTheme.typography.bodyMedium)
+                Button(onClick = onClick, colors = ButtonDefaults.buttonColors(containerColor = color)) { Text(action) }
+            }
+        }
+    }
+
+    private fun displayName(uri: Uri): String {
+        val cursor = contentResolver.query(uri, null, null, null, null)
+        return cursor?.use {
+            val index = it.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME)
+            if (it.moveToFirst() && index >= 0) it.getString(index) else "Selected audio"
+        } ?: "Selected audio"
+    }
+
+    private fun uploadPair(baseUrl: String, song: Uri, beat: Uri): String {
+        val boundary = "DJFulaniBoundary${System.nanoTime()}"
+        val connection = (java.net.URL("$baseUrl/v1/analyze/song-beat").openConnection() as java.net.HttpURLConnection).apply {
+            requestMethod = "POST"
+            connectTimeout = 20_000
+            readTimeout = 180_000
+            doOutput = true
+            setRequestProperty("Content-Type", "multipart/form-data; boundary=$boundary")
+            setRequestProperty("Accept", "application/json")
+        }
+        try {
+            connection.outputStream.use { output ->
+                fun addPart(field: String, uri: Uri) {
+                    val name = displayName(uri).replace("\"", "").replace("\r", "").replace("\n", "")
+                    output.write("--$boundary\r\n".toByteArray())
+                    output.write("Content-Disposition: form-data; name=\"$field\"; filename=\"$name\"\r\n".toByteArray())
+                    output.write("Content-Type: application/octet-stream\r\n\r\n".toByteArray())
+                    contentResolver.openInputStream(uri)?.use { input -> input.copyTo(output) }
+                        ?: error("Cannot open selected audio file: $name")
+                    output.write("\r\n".toByteArray())
+                }
+                addPart("song", song)
+                addPart("beat", beat)
+                output.write("--$boundary--\r\n".toByteArray())
+                output.flush()
+            }
+            val code = connection.responseCode
+            val stream = if (code in 200..299) connection.inputStream else connection.errorStream
+            val body = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
+            if (code !in 200..299) error("Server HTTP $code: $body")
+            return body
+        } finally { connection.disconnect() }
+    }
+}
