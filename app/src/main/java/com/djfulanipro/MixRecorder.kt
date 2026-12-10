@@ -12,7 +12,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 internal class MixRecorder(
     private val context: Context,
     private val uri: Uri,
-    private val onStopped: (Long) -> Unit,
+    private val onStopped: (Long, Long) -> Unit,
     private val onError: (String) -> Unit
 ) {
     private val active = AtomicBoolean(false)
@@ -60,6 +60,7 @@ internal class MixRecorder(
             }
 
             NativeAudioBridge.nativeStopRecording()
+            val droppedFrames = NativeAudioBridge.nativeGetRecordingDroppedFrames()
             while (true) {
                 val frames = NativeAudioBridge.nativeReadRecording(pcm, 2048)
                 if (frames <= 0) break
@@ -71,7 +72,7 @@ internal class MixRecorder(
             channel.truncate(44L + bytesWritten)
             channel.force(true)
             active.set(false)
-            onStopped(bytesWritten)
+            onStopped(bytesWritten, droppedFrames)
         } catch (e: Exception) {
             active.set(false)
             try { NativeAudioBridge.nativeStopRecording() } catch (_: Exception) { }
