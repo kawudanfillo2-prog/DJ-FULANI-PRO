@@ -40,73 +40,118 @@ class MainActivity : ComponentActivity() {
         var beatName by remember { mutableStateOf("No beat selected") }
         var responseText by remember { mutableStateOf("Select a song and a beat to begin.") }
         var busy by remember { mutableStateOf(false) }
+        var audioBusy by remember { mutableStateOf(false) }
         var isError by remember { mutableStateOf(false) }
+        var audioStatus by remember { mutableStateOf("Local decks are stopped.") }
         val scope = rememberCoroutineScope()
+        val audioEngine = remember { runCatching { NativeAudioEngine() }.getOrNull() }
+        DisposableEffect(audioEngine) { onDispose { runCatching { audioEngine?.close() } } }
 
         val songPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
             if (uri != null) {
-                contentResolver.takePersistableUriPermission(uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                runCatching { contentResolver.takePersistableUriPermission(uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION) }
                 songUri = uri
                 songName = displayName(uri)
-                responseText = "Song ready for cloud analysis."
+                responseText = "Song ready for cloud analysis and local deck loading."
             }
         }
         val beatPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
             if (uri != null) {
-                contentResolver.takePersistableUriPermission(uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                runCatching { contentResolver.takePersistableUriPermission(uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION) }
                 beatUri = uri
                 beatName = displayName(uri)
-                responseText = "Beat ready for cloud analysis."
+                responseText = "Beat ready for cloud analysis and local deck loading."
+            }
+        }
+
+        fun loadIntoDeck(uri: Uri?, deck: Int, label: String) {
+            if (uri == null) { audioStatus = "Choose the " + label + " file first."; return }
+            val engine = audioEngine
+            if (engine == null || !engine.isReady()) {
+                audioStatus = "Native audio engine could not start on this device/build."
+                return
+            }
+            scope.launch {
+                audioBusy = true
+                try {
+                    val rate = engine.outputSampleRate()
+                    require(rate > 0) { "Audio output sample rate is unavailable." }
+                    val pcm = withContext(Dispatchers.IO) {
+                        AudioFileDecoder.decodeToStereoFloat(this@MainActivity, uri, rate)
+                    }
+                    val loaded = withContext(Dispatchers.IO) { engine.loadPcm(deck, pcm) }
+                    require(loaded) { "Deck rejected PCM. Stop the deck and try loading again." }
+                    require(engine.startOutput()) { "Could not start the audio output stream." }
+                    engine.play(deck)
+                    audioStatus = label + " loaded and playing locally (" + (pcm.size / 2) + " stereo frames at " + rate + " Hz)."
+                } catch (e: Exception) {
+                    audioStatus = "Local playback error: " + (e.message ?: "Unsupported or unreadable audio")
+                } finally { audioBusy = false }
             }
         }
 
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Text("DJ FULANI AI", style = MaterialTheme.typography.headlineMedium, color = AiPurple)
-            Text("ONLINE SMART SONG + BEAT ANALYSIS", style = MaterialTheme.typography.labelMedium)
-            OutlinedTextField(
-                value = apiUrl, onValueChange = { apiUrl = it.trim() },
-                label = { Text("Secure AI server URL (HTTPS)") },
-                modifier = Modifier.fillMaxWidth(), singleLine = true
-            )
+            Text("ONLINE AI ANALYSIS • LOCAL TWO-DECK AUDIO", style = MaterialTheme.typography.labelMedium)
+            OutlinedTextField(value = apiUrl, onValueChange = { apiUrl = it.trim() },
+                label = { Text("Secure AI server URL (HTTPS)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
             DeckCard("SONG DECK", songName, SongCyan, "Choose Song") { songPicker.launch(arrayOf("audio/*")) }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(onClick = { loadIntoDeck(songUri, NativeAudioEngine.SONG_DECK, "Song") },
+                    enabled = !audioBusy && songUri != null, modifier = Modifier.weight(1f),
+                    colors = ButtonDefaults.buttonColors(containerColor = SongCyan)) { Text("LOAD + PLAY SONG") }
+                OutlinedButton(onClick = { audioEngine?.stop(NativeAudioEngine.SONG_DECK); audioStatus = "Song deck stopped." },
+                    enabled = audioEngine != null) { Text("STOP") }
+            }
             DeckCard("BEAT DECK", beatName, BeatAmber, "Choose Beat") { beatPicker.launch(arrayOf("audio/*")) }
-            Button(
-                onClick = {
-                    val s = songUri
-                    val b = beatUri
-                    if (s == null || b == null) {
-                        isError = true
-                        responseText = "Choose both the song and beat first."
-                    } else if (!apiUrl.startsWith("https://")) {
-                        isError = true
-                        responseText = "Use a valid HTTPS server URL. HTTP is disabled for security."
-                    } else {
-                        scope.launch {
-                            busy = true
-                            isError = false
-                            responseText = "Uploading tracks securely for AI analysis…"
-                            try {
-                                val result = withContext(Dispatchers.IO) { uploadPair(apiUrl.trimEnd('/'), s, b) }
-                                responseText = JSONObject(result).toString(2)
-                            } catch (e: Exception) {
-                                isError = true
-                                responseText = "Analysis failed: ${e.message ?: "Network or server error"}"
-                            } finally { busy = false }
-                        }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(onClick = { loadIntoDeck(beatUri, NativeAudioEngine.BEAT_DECK, "Beat") },
+                    enabled = !audioBusy && beatUri != null, modifier = Modifier.weight(1f),
+                    colors = ButtonDefaults.buttonColors(containerColor = BeatAmber)) { Text("LOAD + PLAY BEAT") }
+                OutlinedButton(onClick = { audioEngine?.stop(NativeAudioEngine.BEAT_DECK); audioStatus = "Beat deck stopped." },
+                    enabled = audioEngine != null) { Text("STOP") }
+            }
+            Card(colors = CardDefaults.cardColors(containerColor = AiPurple.copy(alpha = .07f))) {
+                Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("LOCAL AUDIO ENGINE", color = AiPurple, style = MaterialTheme.typography.titleSmall)
+                    Text(audioStatus)
+                    Text("Preview decoder currently has a short buffer limit; full-song streaming is still under development.",
+                        style = MaterialTheme.typography.bodySmall, color = Color.Gray)
+                }
+            }
+            Button(onClick = {
+                val s = songUri
+                val b = beatUri
+                if (s == null || b == null) {
+                    isError = true; responseText = "Choose both the song and beat first."
+                } else if (!apiUrl.startsWith("https://")) {
+                    isError = true; responseText = "Use a valid HTTPS server URL. HTTP is disabled for security."
+                } else {
+                    scope.launch {
+                        busy = true; isError = false
+                        responseText = "Uploading tracks securely for AI analysis…"
+                        try {
+                            val result = withContext(Dispatchers.IO) { uploadPair(apiUrl.trimEnd('/'), s, b) }
+                            responseText = JSONObject(result).toString(2)
+                        } catch (e: Exception) {
+                            isError = true; responseText = "Analysis failed: " + (e.message ?: "Network or server error")
+                        } finally { busy = false }
                     }
-                },
-                enabled = !busy,
-                modifier = Modifier.fillMaxWidth(),
-                colors = ButtonDefaults.buttonColors(containerColor = AiPurple)
-            ) { Text(if (busy) "ANALYZING ONLINE…" else "AI ANALYZE SONG + BEAT") }
-
-            Card(colors = CardDefaults.cardColors(containerColor = if (isError) ErrorRed.copy(alpha = .08f) else ReadyGreen.copy(alpha = .08f))) {
+                }
+            }, enabled = !busy, modifier = Modifier.fillMaxWidth(),
+                colors = ButtonDefaults.buttonColors(containerColor = AiPurple)) {
+                Text(if (busy) "ANALYZING ONLINE…" else "AI ANALYZE SONG + BEAT")
+            }
+            Card(colors = CardDefaults.cardColors(containerColor =
+                if (isError) ErrorRed.copy(alpha = .08f) else ReadyGreen.copy(alpha = .08f))) {
                 Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(if (isError) "CHECK REQUIRED" else "AI ANALYSIS STATUS", color = if (isError) ErrorRed else ReadyGreen, style = MaterialTheme.typography.titleSmall)
+                    Text(if (isError) "CHECK REQUIRED" else "AI ANALYSIS STATUS",
+                        color = if (isError) ErrorRed else ReadyGreen, style = MaterialTheme.typography.titleSmall)
                     Text(responseText)
                 }
             }
-            Text("Note: this version uploads and analyzes files. It does not yet play, mix, time-stretch or live-sync audio.", style = MaterialTheme.typography.bodySmall, color = Color.Gray)
+            Text("Online AI analysis requires internet. Local preview playback runs on the phone after decoding; automatic BPM matching and live sync are not implemented yet.",
+                style = MaterialTheme.typography.bodySmall, color = Color.Gray)
         }
     }
 
@@ -130,12 +175,9 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun uploadPair(baseUrl: String, song: Uri, beat: Uri): String {
-        val boundary = "DJFulaniBoundary${System.nanoTime()}"
+        val boundary = "DJFulaniBoundary" + System.nanoTime()
         val connection = (java.net.URL("$baseUrl/v1/analyze/song-beat").openConnection() as java.net.HttpURLConnection).apply {
-            requestMethod = "POST"
-            connectTimeout = 20_000
-            readTimeout = 180_000
-            doOutput = true
+            requestMethod = "POST"; connectTimeout = 20_000; readTimeout = 180_000; doOutput = true
             setRequestProperty("Content-Type", "multipart/form-data; boundary=$boundary")
             setRequestProperty("Accept", "application/json")
         }
@@ -150,10 +192,8 @@ class MainActivity : ComponentActivity() {
                         ?: error("Cannot open selected audio file: $name")
                     output.write("\r\n".toByteArray())
                 }
-                addPart("song", song)
-                addPart("beat", beat)
-                output.write("--$boundary--\r\n".toByteArray())
-                output.flush()
+                addPart("song", song); addPart("beat", beat)
+                output.write("--$boundary--\r\n".toByteArray()); output.flush()
             }
             val code = connection.responseCode
             val stream = if (code in 200..299) connection.inputStream else connection.errorStream
