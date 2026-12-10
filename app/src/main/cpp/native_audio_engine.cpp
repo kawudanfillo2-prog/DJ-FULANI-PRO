@@ -142,8 +142,9 @@ public:
  void echo(int d,bool v){if(valid(d))decks_[d].echo.store(v);}
  void master(float v){master_.store(std::clamp(v,0.f,1.f));}
  void cross(float v){cross_.store(std::clamp(v,0.f,1.f));}
- void startRec(){recRead_.store(0);recWrite_.store(0);recording_.store(true);}
+ void startRec(){recRead_.store(0);recWrite_.store(0);recDroppedFrames_.store(0);recording_.store(true);}
  void stopRec(){recording_.store(false);}
+ uint64_t recordingDroppedFrames()const{return recDroppedFrames_.load(std::memory_order_acquire);}
  int readRec(JNIEnv*e,jfloatArray dst,int maxFrames){
   if(!dst||maxFrames<=0)return 0;uint64_t r=recRead_.load(),w=recWrite_.load(std::memory_order_acquire);
   int n=(int)std::min<uint64_t>(w-r,(uint64_t)maxFrames);if(n<=0)return 0;
@@ -188,6 +189,7 @@ public:
    uint64_t w=recWrite_.load(),r=recRead_.load(std::memory_order_acquire);int can=(int)std::min<uint64_t>(REC_CAP-(w-r),(uint64_t)nFrames);
    for(int i=0;i<can;i++){uint64_t p=((w+i)&REC_MASK)*2;record_[p]=out[i*2];record_[p+1]=out[i*2+1];}
    recWrite_.store(w+can,std::memory_order_release);
+   if(can<nFrames)recDroppedFrames_.fetch_add((uint64_t)(nFrames-can),std::memory_order_relaxed);
   }
   return oboe::DataCallbackResult::Continue;
  }
@@ -219,7 +221,7 @@ private:
  }
  std::array<Deck,N>decks_{};std::shared_ptr<oboe::AudioStream>stream_;
  std::atomic<float>master_{.9f},cross_{.5f};
- std::array<float,REC_CAP*2>record_{};std::atomic<uint64_t>recWrite_{0},recRead_{0};std::atomic<bool>recording_{false};
+ std::array<float,REC_CAP*2>record_{};std::atomic<uint64_t>recWrite_{0},recRead_{0},recDroppedFrames_{0};std::atomic<bool>recording_{false};
 };
 std::mutex mutex_;std::unique_ptr<Engine>engine;
 Engine* get(){if(!engine)engine=std::make_unique<Engine>();return engine.get();}
@@ -243,4 +245,5 @@ extern "C" JNIEXPORT void JNICALL Java_com_djfulanipro_NativeAudioBridge_nativeS
 extern "C" JNIEXPORT void JNICALL Java_com_djfulanipro_NativeAudioBridge_nativeSetCrossfader(JNIEnv*,jobject,jfloat v){std::lock_guard<std::mutex>l(mutex_);get()->cross(v);}
 extern "C" JNIEXPORT void JNICALL Java_com_djfulanipro_NativeAudioBridge_nativeStartRecording(JNIEnv*,jobject){std::lock_guard<std::mutex>l(mutex_);get()->startRec();}
 extern "C" JNIEXPORT void JNICALL Java_com_djfulanipro_NativeAudioBridge_nativeStopRecording(JNIEnv*,jobject){std::lock_guard<std::mutex>l(mutex_);get()->stopRec();}
+extern "C" JNIEXPORT jlong JNICALL Java_com_djfulanipro_NativeAudioBridge_nativeGetRecordingDroppedFrames(JNIEnv*,jobject){std::lock_guard<std::mutex>l(mutex_);return (jlong)get()->recordingDroppedFrames();}
 extern "C" JNIEXPORT jint JNICALL Java_com_djfulanipro_NativeAudioBridge_nativeReadRecording(JNIEnv*e,jobject,jfloatArray a,jint n){std::lock_guard<std::mutex>l(mutex_);return get()->readRec(e,a,n);}
