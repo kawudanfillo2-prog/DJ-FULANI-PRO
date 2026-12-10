@@ -1,6 +1,7 @@
 package com.djfulaniai
 
 import android.content.Context
+import android.media.AudioFormat
 import android.media.MediaCodec
 import android.media.MediaExtractor
 import android.media.MediaFormat
@@ -52,7 +53,7 @@ object AudioFileDecoder {
             var outputDone = false
             var outputRate = sourceRate
             var outputChannels = sourceChannels
-            var pcmEncoding = MediaFormat.ENCODING_PCM_16BIT
+            var pcmEncoding = AudioFormat.ENCODING_PCM_16BIT
 
             while (!outputDone) {
                 if (!inputDone) {
@@ -86,7 +87,7 @@ object AudioFileDecoder {
                             buffer.order(ByteOrder.LITTLE_ENDIAN)
                             buffer.position(info.offset)
                             buffer.limit(info.offset + info.size)
-                            val bytesPerSample = if (pcmEncoding == MediaFormat.ENCODING_PCM_FLOAT) 4 else 2
+                            val bytesPerSample = if (pcmEncoding == AudioFormat.ENCODING_PCM_FLOAT) 4 else 2
                             val frameBytes = bytesPerSample * outputChannels
                             val frames = buffer.remaining() / frameBytes
                             require(sourceFrames + frames <= MAX_SOURCE_FRAMES) {
