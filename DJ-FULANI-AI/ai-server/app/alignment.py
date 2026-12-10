@@ -31,8 +31,15 @@ def propose_alignment(song_beats, beat_beats, song_bpm, beat_bpm, max_stretch_pe
     for target in (float(song_bpm) / 2, float(song_bpm), float(song_bpm) * 2):
         for source in (float(beat_bpm) / 2, float(beat_bpm), float(beat_bpm) * 2):
             if 40 <= target <= 240 and 40 <= source <= 240:
-                candidates.append((abs((target / source - 1.0) * 100.0), target, source))
-    _, target, source = min(candidates, key=lambda item: item[0])
+                stretch_cost = abs((target / source - 1.0) * 100.0)
+                # On equal stretch costs, prefer the detector's original BPM
+                # interpretation rather than arbitrarily selecting half/double time.
+                interpretation_cost = (
+                    abs(target - float(song_bpm)) / float(song_bpm)
+                    + abs(source - float(beat_bpm)) / float(beat_bpm)
+                )
+                candidates.append((stretch_cost, interpretation_cost, target, source))
+    _, _, target, source = min(candidates, key=lambda item: (item[0], item[1]))
     stretch = (target / source - 1.0) * 100.0
     if abs(stretch) > max_stretch_percent:
         return AlignmentProposal(float(song_bpm), float(beat_bpm), round(target, 3), None,
