@@ -2,8 +2,9 @@ from pathlib import Path
 from tempfile import NamedTemporaryFile
 from fastapi import FastAPI, File, HTTPException, UploadFile
 from .audio_analysis import analyze_audio
+from .alignment import propose_alignment
 
-app = FastAPI(title="DJ FULANI AI Analysis API", version="0.2.0")
+app = FastAPI(title="DJ FULANI AI Analysis API", version="0.3.0")
 MAX_UPLOAD_BYTES = 80 * 1024 * 1024
 
 @app.get("/health")
@@ -33,26 +34,31 @@ async def analyze_track(file: UploadFile = File(...)):
 
 @app.post("/v1/analyze/song-beat")
 async def analyze_song_beat(song: UploadFile = File(...), beat: UploadFile = File(...)):
-    song_path, beat_path = await save_upload(song), await save_upload(beat)
+    song_path, beat_path = None, None
     try:
+        song_path = await save_upload(song)
+        beat_path = await save_upload(beat)
         song_result = analyze_audio(song_path).to_dict()
         beat_result = analyze_audio(beat_path).to_dict()
-        a, b = song_result["bpm"], beat_result["bpm"]
-        ratio = round(a / b, 6) if a and b else None
-        stretch = max(a, b) / min(a, b) if a and b else None
-        match_status = "manual_review" if ratio is None else ("review_stretch_range" if stretch > 1.12 else "tempo_candidate")
+        proposal = propose_alignment(
+            song_result["beat_times_seconds"],
+            beat_result["beat_times_seconds"],
+            song_result["bpm"],
+            beat_result["bpm"],
+        )
         return {
             "status": "analysis_complete",
             "song": song_result,
             "beat": beat_result,
-            "preliminary_match": {
-                "tempo_ratio_song_over_beat": ratio,
-                "status": match_status,
-                "note": "No phase alignment, time-stretching or audio mixing is performed yet."
-            }
+            "alignment_proposal": proposal.to_dict(),
+            "note": "Proposal only: no playback, time-stretching, phase-lock or mixing is performed."
         }
+    except HTTPException:
+        raise
     except Exception as exc:
         raise HTTPException(status_code=422, detail=f"Song/beat analysis failed: {exc}")
     finally:
-        song_path.unlink(missing_ok=True)
-        beat_path.unlink(missing_ok=True)
+        if song_path:
+            song_path.unlink(missing_ok=True)
+        if beat_path:
+            beat_path.unlink(missing_ok=True)
