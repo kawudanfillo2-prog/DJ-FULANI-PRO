@@ -919,11 +919,18 @@ class MainActivity : Activity() {
             val recordUri = data?.data ?: return
             val recorder = MixRecorder(
                 this, recordUri,
-                onStopped = { bytes ->
+                onStopped = { bytes, droppedFrames ->
                     runOnUiThread {
                         mixRecorder = null
                         recordButton?.text = "REC"
-                        toast("WAV mix saved • ${bytes / 1024} KB")
+                        val savedMessage = "WAV mix saved • ${bytes / 1024} KB"
+                        if (droppedFrames > 0L) {
+                            val lostMs = droppedFrames * 1000L /
+                                NativeAudioBridge.nativeGetOutputSampleRate().coerceAtLeast(1)
+                            toast("$savedMessage • WARNING: ${lostMs}ms audio buffer overflow")
+                        } else {
+                            toast(savedMessage)
+                        }
                     }
                 },
                 onError = { message ->
