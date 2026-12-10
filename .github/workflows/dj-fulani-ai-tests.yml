@@ -1,19 +1,19 @@
-name: DJ FULANI AI Python tests
+name: DJ FULANI AI validation
 
 on:
   pull_request:
     paths:
-      - "DJ-FULANI-AI/ai-server/**"
+      - "DJ-FULANI-AI/**"
       - ".github/workflows/dj-fulani-ai-tests.yml"
   push:
     branches:
       - "feature/dj-fulani-ai-foundation"
     paths:
-      - "DJ-FULANI-AI/ai-server/**"
+      - "DJ-FULANI-AI/**"
       - ".github/workflows/dj-fulani-ai-tests.yml"
 
 jobs:
-  test:
+  python-tests:
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -31,3 +31,21 @@ jobs:
           pip install -r requirements.txt
       - name: Run tests
         run: pytest -q
+
+  android-debug-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: android-actions/setup-android@v3
+      - name: Install Android NDK and CMake
+        run: sdkmanager "ndk;27.2.12479018" "cmake;3.22.1"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+      - name: Build Android debug APK
+        working-directory: DJ-FULANI-AI/android-app
+        run: gradle :app:assembleDebug
