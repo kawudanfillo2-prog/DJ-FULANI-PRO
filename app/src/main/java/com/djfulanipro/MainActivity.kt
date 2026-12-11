@@ -44,6 +44,7 @@ import androidx.media3.ui.PlayerView
 import kotlin.math.cos
 import kotlin.math.floor
 import kotlin.math.sin
+import java.util.concurrent.Executors
 
 class MainActivity : Activity() {
 
@@ -99,6 +100,11 @@ class MainActivity : Activity() {
     private val decks = ArrayList<DeckUi>(4)
     private val samplerPads = Array(8) { SamplerPad() }
     private val mainHandler = Handler(Looper.getMainLooper())
+    // Content-provider metadata and decoder shutdown can block on slow SD cards,
+    // cloud providers, or large media files. Keep that work off the UI thread.
+    private val mediaIo = Executors.newSingleThreadExecutor { task ->
+        Thread(task, "DJ-FULANI-media-io").apply { priority = Thread.NORM_PRIORITY }
+    }
     private var masterGain = 0.9f
     private var crossfader = 0.5f
     private var pendingDeck = -1
@@ -984,15 +990,11 @@ class MainActivity : Activity() {
 
     private fun loadTrack(index: Int, uri: Uri) {
         val deck = decks[index]
-        deck.decoder?.stop()
+        val loadToken = ++deck.analysisToken
+        val previousDecoder = deck.decoder
         deck.decoder = null
-        deck.audioPlaying = false
-        NativeAudioBridge.nativeSetDeckPlaying(index, false)
-        NativeAudioBridge.nativeClearDeck(index)
-        deck.analysisToken++
         deck.mediaUri = uri
-        deck.player.stop()
-        deck.player.clearMediaItems()
+        deck.audioPlaying = false
         deck.loaded = false
         deck.durationMs = 0L
         deck.loopEnabled = false
@@ -1002,50 +1004,86 @@ class MainActivity : Activity() {
         deck.beatZeroMs = 0L
         deck.cueMs = 0L
         deck.hotCues = LongArray(4) { -1L }
-        deck.title.text = getDisplayName(uri)
+        deck.player.playWhenReady = false
+        deck.player.pause()
         deck.status.text = "PREPARING MEDIA…"
         deck.playButton.text = "LOADING"
 
-        val mime = contentResolver.getType(uri).orEmpty()
-        deck.audioMode = mime.startsWith("audio/")
-        deck.videoView.visibility = if (mime.startsWith("video/")) View.VISIBLE else View.GONE
+        // Do not query a cloud/SD-card ContentProvider or join a decoder worker
+        // on Android's main thread. Some providers take seconds to answer.
+        mediaIo.execute {
+            try {
+                previousDecoder?.stop()
+                NativeAudioBridge.nativeSetDeckPlaying(index, false)
+                NativeAudioBridge.nativeClearDeck(index)
+                val displayName = getDisplayName(uri)
+                val mime = contentResolver.getType(uri).orEmpty()
 
-        if (deck.audioMode) {
-            deck.status.text = "DECODING INTO SHARED MIXER…"
-            val decoder = PcmDeckDecoder(
-                applicationContext, index, uri, 0L,
-                onReady = { duration, _ ->
-                    runOnUiThread {
-                        deck.durationMs = duration
-                        deck.loaded = true
-                        deck.playButton.text = "PLAY"
-                        deck.status.text = "PCM DECK READY • SHARED CLOCK"
-                        if (duration > 0L) deck.seek.max =
-                            duration.coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
-                        applyDeckVolumes()
+                runOnUiThread {
+                    if (isFinishing || deck.analysisToken != loadToken || deck.mediaUri != uri) {
+                        return@runOnUiThread
                     }
-                },
-                onFinished = {
-                    runOnUiThread { deck.status.text = "TRACK DECODED • BUFFER DRAINING" }
-                },
-                onError = { message ->
-                    runOnUiThread {
-                        deck.loaded = false
+                    deck.player.stop()
+                    deck.player.clearMediaItems()
+                    deck.title.text = displayName
+                    deck.audioMode = mime.startsWith("audio/")
+                    deck.videoView.visibility =
+                        if (mime.startsWith("video/")) View.VISIBLE else View.GONE
+
+                    if (deck.audioMode) {
+                        deck.status.text = "DECODING INTO SHARED MIXER…"
+                        val decoder = PcmDeckDecoder(
+                            applicationContext, index, uri, 0L,
+                            onReady = { duration, _ ->
+                                runOnUiThread {
+                                    if (deck.analysisToken != loadToken) return@runOnUiThread
+                                    deck.durationMs = duration
+                                    deck.loaded = true
+                                    deck.playButton.text = "PLAY"
+                                    deck.status.text = "PCM DECK READY • SHARED CLOCK"
+                                    if (duration > 0L) deck.seek.max =
+                                        duration.coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
+                                    applyDeckVolumes()
+                                    applyDeckSpeed(index)
+                                }
+                            },
+                            onFinished = {
+                                runOnUiThread {
+                                    if (deck.analysisToken == loadToken) {
+                                        deck.status.text = "TRACK DECODED • BUFFER DRAINING"
+                                    }
+                                }
+                            },
+                            onError = { message ->
+                                runOnUiThread {
+                                    if (deck.analysisToken != loadToken) return@runOnUiThread
+                                    deck.loaded = false
+                                    deck.playButton.text = "LOAD"
+                                    deck.status.text = "AUDIO DECODE ERROR"
+                                    toast(message)
+                                }
+                            }
+                        )
+                        deck.decoder = decoder
+                        decoder.start()
+                    } else {
+                        deck.audioMode = false
+                        deck.player.setMediaItem(MediaItem.fromUri(uri))
+                        deck.player.prepare()
+                        deck.player.playWhenReady = false
+                    }
+                    analyzeBpm(index)
+                }
+            } catch (error: Exception) {
+                runOnUiThread {
+                    if (deck.analysisToken == loadToken) {
                         deck.playButton.text = "LOAD"
-                        deck.status.text = "AUDIO DECODE ERROR"
-                        toast(message)
+                        deck.status.text = "MEDIA LOAD FAILED"
+                        toast(error.message ?: "Could not open the selected media.")
                     }
                 }
-            )
-            deck.decoder = decoder
-            decoder.start()
-        } else {
-            deck.audioMode = false
-            deck.player.setMediaItem(MediaItem.fromUri(uri))
-            deck.player.prepare()
-            deck.player.playWhenReady = false
+            }
         }
-        analyzeBpm(index)
     }
 
     private fun currentPositionMs(index: Int): Long {
@@ -1075,6 +1113,10 @@ class MainActivity : Activity() {
                     NativeAudioBridge.nativeSetDeckPlaying(index, resume)
                     deck.playButton.text = if (resume) "PAUSE" else "PLAY"
                     deck.status.text = if (resume) "PLAYING • SHARED CLOCK" else "CUE / SEEK READY"
+                    // Re-apply the sync ratio after the PCM decoder has rebuilt
+                    // its SoundTouch stream; this prevents a seek/rebuffer from
+                    // silently returning the deck to its old tempo.
+                    applyDeckSpeed(index)
                 }
             },
             onFinished = { },
@@ -1462,6 +1504,7 @@ class MainActivity : Activity() {
 
     override fun onDestroy() {
         mainHandler.removeCallbacks(progressTask)
+        mediaIo.shutdownNow()
         decks.forEachIndexed { index, deck ->
             try { deck.decoder?.stop() } catch (_: Exception) { }
             NativeAudioBridge.nativeSetDeckPlaying(index, false)
