@@ -7,7 +7,7 @@
 - [x] Python unit tests and GitHub Actions test workflow.
 - [x] Initial C++20/Oboe dual-deck PCM mixer scaffold and Kotlin JNI wrapper.
 - [x] Android MediaExtractor/MediaCodec short-preview decode and per-deck load/play/stop controls.
-- [x] Native two-deck crossfader with continuous gain blending.
+- [x] Native two-deck equal-power crossfader with continuous gain blending.
 - [x] Android Gradle/NDK build validation (verify the latest workflow run before release).
 - [x] Improve alignment confidence using circular phase concentration and beat-interval regularity; add regression tests for wraparound, jitter, irregular grids and invalid timestamps.
 - [ ] Replace short preview buffers with safe full-track PCM streaming/ring buffers.
