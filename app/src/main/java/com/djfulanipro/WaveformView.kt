@@ -14,7 +14,7 @@ internal class WaveformView(context: Context, accent: Int = Color.rgb(34, 190, 2
         strokeCap = Paint.Cap.ROUND
     }
     private val centerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.argb(105, accent.red(), accent.green(), accent.blue())
+        color = Color.argb(105, Color.red(accent), Color.green(accent), Color.blue(accent))
         strokeWidth = 1f
     }
     private val playheadPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
