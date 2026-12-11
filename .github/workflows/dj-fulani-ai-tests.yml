@@ -57,9 +57,21 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.9"
-      - name: Build Android debug APK
+      - name: Build Android debug APK (retry transient repository errors)
         working-directory: DJ-FULANI-AI/android-app
-        run: gradle --no-daemon :app:assembleDebug
+        shell: bash
+        run: |
+          for attempt in 1 2 3; do
+            if gradle --no-daemon :app:assembleDebug; then
+              exit 0
+            fi
+            if [ "$attempt" -lt 3 ]; then
+              echo "Gradle build failed on attempt $attempt; waiting before retry."
+              sleep "$((attempt * 30))"
+            fi
+          done
+          echo "Android build failed after three attempts."
+          exit 1
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
         with:
