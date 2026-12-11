@@ -35,6 +35,7 @@ class StemSeparationActivity : Activity() {
     private lateinit var separateButton: Button
     private var selectedUri: Uri? = null
     private var working = false
+    private var modelReady = false
     private val cancelled = AtomicBoolean(false)
 
     private val modelFile: File
@@ -116,10 +117,9 @@ class StemSeparationActivity : Activity() {
     }
 
     private fun refreshModelState() {
-        val ready = modelFile.exists() && modelFile.length() > 50_000_000L
-        modelButton.text = if (ready) "MODEL READY ✓ • INCLUDED IN APP" else "PREPARING BUILT-IN STEM MODEL…"
-        modelButton.isEnabled = !working && !ready
-        separateButton.isEnabled = ready && selectedUri != null && !working
+        modelButton.text = if (modelReady) "MODEL READY ✓ • INCLUDED IN APP" else "BUILT-IN MODEL • 54.9 MB"
+        modelButton.isEnabled = !working
+        separateButton.isEnabled = modelReady && selectedUri != null && !working
     }
 
     private fun pickAudio() {
@@ -471,7 +471,7 @@ class StemSeparationActivity : Activity() {
     companion object {
         private const val REQUEST_STEM_AUDIO = 7701
         private const val STEM_MODEL_ASSET = "htdemucs_6s.safetensors"
-        private const val STEM_MODEL_BYTES = 57_573_704L
+        private const val STEM_MODEL_ESTIMATED_BYTES = 57_700_000L
         private const val MODEL_SHA256 = "d2a1745f0744721f6b8ca5bf469b67c651ea5ed1b52998cab033b2158609d411"
     }
 }
