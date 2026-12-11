@@ -36,6 +36,7 @@ class StemSeparationActivity : Activity() {
     private var selectedUri: Uri? = null
     private var working = false
     private val cancelled = AtomicBoolean(false)
+    @Volatile private var activeConnection: HttpURLConnection? = null
 
     private val modelFile: File
         get() = File(File(filesDir, "stem-models"), "htdemucs_6s.safetensors")
@@ -172,14 +173,17 @@ class StemSeparationActivity : Activity() {
         beginWork()
         status.text = "Ana sauke Demucs model…"
         Thread {
+            val part = File(modelFile.parentFile, modelFile.name + ".part")
             try {
                 modelFile.parentFile?.mkdirs()
-                val part = File(modelFile.parentFile, modelFile.name + ".part")
                 val connection = (URL(MODEL_URL).openConnection() as HttpURLConnection).apply {
                     connectTimeout = 30_000
-                    readTimeout = 120_000
+                    readTimeout = 300_000
+                    setRequestProperty("Accept-Encoding", "identity")
+                    setRequestProperty("Accept", "application/octet-stream")
                     instanceFollowRedirects = true
                 }
+                activeConnection = connection
                 connection.connect()
                 if (connection.responseCode !in 200..299)
                     throw IllegalStateException("HTTP ${connection.responseCode}")
@@ -202,6 +206,7 @@ class StemSeparationActivity : Activity() {
                     }
                 }
                 connection.disconnect()
+                activeConnection = null
                 val actualHash = digest.digest().joinToString("") {
                     "%02x".format(it.toInt() and 0xff)
                 }
@@ -220,10 +225,14 @@ class StemSeparationActivity : Activity() {
                     endWork()
                 }
             } catch (e: Exception) {
+                part.delete()
                 runOnUiThread {
-                    status.text = "Download bai yi nasara ba: ${e.message}"
+                    status.text = if (cancelled.get()) "An soke sauke model." else "Download bai yi nasara ba: ${e.message}"
                     endWork()
                 }
+            } finally {
+                activeConnection?.disconnect()
+                activeConnection = null
             }
         }.start()
     }
@@ -244,9 +253,11 @@ class StemSeparationActivity : Activity() {
                 ).apply { deleteRecursively(); mkdirs() }
 
                 updateProgress(0f, "Ana decode waƙa…")
-                val decoded = PcmFileDecoder.decode(this, uri, rawFile) { fraction ->
-                    updateProgress(fraction * 0.22f, "Ana decode waƙa…")
-                }
+                val decoded = PcmFileDecoder.decode(
+                    this, uri, rawFile,
+                    progress = { fraction -> updateProgress(fraction * 0.22f, "Ana decode waƙa…") },
+                    shouldCancel = { cancelled.get() }
+                )
                 if (cancelled.get()) throw InterruptedException("Cancelled")
 
                 NativeStemEngine.prepareInput(
@@ -314,7 +325,7 @@ class StemSeparationActivity : Activity() {
                 }
             } catch (e: Exception) {
                 runOnUiThread {
-                    status.text = "Separation bai kammala ba: ${e.message}"
+                    status.text = if (cancelled.get()) "An soke aikin stem separation." else "Separation bai kammala ba: ${e.message}"
                     endWork()
                 }
             }
@@ -402,9 +413,20 @@ class StemSeparationActivity : Activity() {
     }
 
     private fun cancelOperation() {
+        if (!working) return
         cancelled.set(true)
+        activeConnection?.disconnect()
         try { NativeStemEngine.cancel() } catch (_: Exception) { }
         status.text = "An aika soke aikin…"
+    }
+
+    override fun onDestroy() {
+        if (working) {
+            cancelled.set(true)
+            activeConnection?.disconnect()
+            try { NativeStemEngine.cancel() } catch (_: Exception) { }
+        }
+        super.onDestroy()
     }
 
     private fun toast(message: String) =
@@ -415,6 +437,6 @@ class StemSeparationActivity : Activity() {
         private const val MODEL_URL =
             "https://huggingface.co/adefossez/HTDemucs-6s/resolve/3c5ee475be622df764938de97e4281a7b07ffa58/5c90dfd2.safetensors"
         private const val MODEL_SHA256 =
-            "d2a1745f0744725f1b8ca5bf469b67c651ea5ed1b52998cab033b2158609d411"
+            "d2a1745f0744721f6b8ca5bf469b67c651ea5ed1b52998cab033b2158609d411"
     }
 }

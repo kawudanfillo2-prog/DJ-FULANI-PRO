@@ -15,7 +15,13 @@ import java.nio.ByteOrder
 internal object PcmFileDecoder {
     data class Result(val sampleRate: Int, val channels: Int)
 
-    fun decode(context: Context, uri: Uri, outputFile: File, progress: (Float) -> Unit): Result {
+    fun decode(
+        context: Context,
+        uri: Uri,
+        outputFile: File,
+        progress: (Float) -> Unit,
+        shouldCancel: () -> Boolean = { false }
+    ): Result {
         val extractor = MediaExtractor()
         var codec: MediaCodec? = null
         try {
@@ -49,6 +55,7 @@ internal object PcmFileDecoder {
                 var outputDone = false
                 val info = MediaCodec.BufferInfo()
                 while (!outputDone) {
+                    if (shouldCancel()) throw InterruptedException("Decode cancelled")
                     if (!inputDone) {
                         val inputIndex = codec.dequeueInputBuffer(10_000)
                         if (inputIndex >= 0) {

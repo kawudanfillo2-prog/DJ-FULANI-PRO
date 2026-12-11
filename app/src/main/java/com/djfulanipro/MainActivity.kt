@@ -21,6 +21,7 @@ import android.provider.OpenableColumns
 import android.text.InputType
 import android.view.Gravity
 import android.view.View
+import android.view.ViewGroup
 import android.widget.Button
 import android.widget.EditText
 import android.widget.ImageView
@@ -263,6 +264,21 @@ class MainActivity : Activity() {
             .show()
     }
 
+    private fun addDeckToRow(row: LinearLayout, index: Int) {
+        val deckView = deckViews[index]
+        (deckView.parent as? ViewGroup)?.removeView(deckView)
+        row.addView(
+            deckView,
+            LinearLayout.LayoutParams(
+                0,
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                1f
+            ).apply {
+                setMargins(dp(2), dp(3), dp(2), dp(3))
+            }
+        )
+    }
+
     private fun showPage(page: String) {
         activePage = page
         val host = pageHost ?: return
@@ -271,12 +287,7 @@ class MainActivity : Activity() {
             "CLASSIC" -> {
                 host.addView(label("CLASSIC • TWO-DECK PERFORMANCE", 11f, Color.rgb(42, 194, 255)))
                 val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-                for (index in 0..1) {
-                    row.addView(deckViews[index], LinearLayout.LayoutParams(0,
-                        LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
-                        setMargins(dp(2), dp(3), dp(2), dp(3))
-                    })
-                }
+                for (index in 0..1) addDeckToRow(row, index)
                 host.addView(row)
             }
             "4 DECK" -> {
@@ -285,10 +296,7 @@ class MainActivity : Activity() {
                     val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
                     for (column in 0..1) {
                         val index = rowIndex * 2 + column
-                        row.addView(deckViews[index], LinearLayout.LayoutParams(0,
-                            LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
-                            setMargins(dp(2), dp(3), dp(2), dp(3))
-                        })
+                        addDeckToRow(row, index)
                     }
                     host.addView(row)
                 }
@@ -297,12 +305,7 @@ class MainActivity : Activity() {
             "MIXER" -> {
                 host.addView(label("MIXER • EQ / FILTER / MASTER", 11f, Color.rgb(42, 194, 255)))
                 val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-                for (index in 0..1) {
-                    row.addView(deckViews[index], LinearLayout.LayoutParams(0,
-                        LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
-                        setMargins(dp(2), dp(3), dp(2), dp(3))
-                    })
-                }
+                for (index in 0..1) addDeckToRow(row, index)
                 host.addView(row)
             }
             "SAMPLER" -> host.addView(createSamplerSection())
@@ -1294,9 +1297,9 @@ class MainActivity : Activity() {
             toast("Load both tracks and detect BPM on both decks first.")
             return
         }
-        val masterEffectiveBpm = master.bpm * (1f + master.pitchPercent / 100f)
-        val targetSpeed = masterEffectiveBpm / target.bpm
-        if (targetSpeed !in 0.5f..2.0f) {
+        val targetSpeed = TempoSyncMath.speedRatio(
+            master.bpm, master.pitchPercent, target.bpm
+        ) ?: run {
             toast("The BPM difference is too large for safe sync. Adjust pitch or BPM.")
             return
         }
@@ -1305,20 +1308,21 @@ class MainActivity : Activity() {
         if (target.audioMode) NativeAudioBridge.nativeSetDeckSpeed(index, targetSpeed)
         else target.player.setPlaybackParameters(PlaybackParameters(targetSpeed, 1f))
 
-        val masterPosition = currentPositionMs(masterIndex)
-        val targetPosition = currentPositionMs(index)
-        // Beat markers use each track's original source timeline. Native positions
-        // already advance through source time at the active tempo ratio; using the
-        // master's effective BPM here would apply pitch twice and shift beat phase.
-        val masterBeatMs = 60_000.0 / master.bpm.toDouble()
-        val phase = (masterPosition - master.beatZeroMs).toDouble() / masterBeatMs
-        val phaseWithinBeat = phase - floor(phase)
-        val targetBeatMs = 60_000.0 / target.bpm.toDouble()
-        val targetBeatNumber = floor((targetPosition - target.beatZeroMs).toDouble() / targetBeatMs)
-        val aligned = target.beatZeroMs +
-            (targetBeatNumber * targetBeatMs + phaseWithinBeat * targetBeatMs).toLong()
-        if (target.audioMode) seekAudioDeck(index, aligned.coerceAtLeast(0L), target.audioPlaying)
-        else target.player.seekTo(aligned.coerceAtLeast(0L))
+        val aligned = TempoSyncMath.alignedTargetPositionMs(
+            masterPositionMs = currentPositionMs(masterIndex),
+            masterBeatZeroMs = master.beatZeroMs,
+            masterBpm = master.bpm,
+            targetPositionMs = currentPositionMs(index),
+            targetBeatZeroMs = target.beatZeroMs,
+            targetBpm = target.bpm
+        ) ?: run {
+            target.syncEnabled = false
+            toast("Could not calculate a reliable beat alignment.")
+            return
+        }
+        if (target.audioMode) seekAudioDeck(index, aligned, target.audioPlaying)
+        else target.player.seekTo(aligned)
+        val masterEffectiveBpm = master.bpm * (1f + master.pitchPercent / 100f)
         target.status.text = "SYNC LOCKED • PHASE TRACKING • ${masterEffectiveBpm} BPM"
         applyDeckSpeed(index)
         toast("Deck ${'A' + index} synced to Deck ${'A' + masterIndex}. Beat phase tracking is active.")
@@ -1369,13 +1373,11 @@ class MainActivity : Activity() {
             val targetRaw = (currentPositionMs(index) - deck.beatZeroMs) / targetBeatMs
             val targetPhase = targetRaw - floor(targetRaw)
 
-            // Positive error means the target is ahead, so it must slow down.
-            var phaseError = targetPhase - masterPhase
-            if (phaseError > 0.5) phaseError -= 1.0
-            if (phaseError < -0.5) phaseError += 1.0
-            val desired = (1.0 - phaseError * 0.08).coerceIn(0.98, 1.02).toFloat()
+            // Positive wrapped error means the target is ahead and must slow down.
             val previous = deck.syncCorrection
-            deck.syncCorrection = previous * 0.85f + desired * 0.15f
+            deck.syncCorrection = TempoSyncMath.phaseCorrection(
+                previous, targetPhase, masterPhase
+            )
             if (kotlin.math.abs(deck.syncCorrection - previous) >= 0.0005f) applyDeckSpeed(index)
         }
     }
