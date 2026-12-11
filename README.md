@@ -33,10 +33,18 @@ This milestone replaces the first MediaPlayer-based four-deck screen with Androi
 - Master-output WAV recording and a separate Video DJ playback screen are included. Jog-wheel touch scratching, more advanced echo/delay/flanger/filter DSP, sampler slicing, headphone cue routing, advanced library management and the full multi-screen djay-style layout remain future milestones. On-device vocal/instrument stem separation is implemented as an optional Demucs screen (see below).
 - Four simultaneous video decoders may exceed a phone's hardware decoder limits. Audio-only decks are recommended for performance on mid-range phones.
 
+## Custom DJ workspace
+
+- The default screen is a customizable workspace with dual waveform, Deck A, Deck B, sampler, hot cues and media tools panels.
+- Long-press a panel title and drag it over another panel to change the order. The panel menu also supports moving panels up/down or hiding them.
+- The Layout dialog lets the user show or hide workspace panels; the order and visibility are saved on the device.
+- The deck surface keeps essential transport controls visible. Pitch, EQ, effects, hot cues and loop controls are grouped under **More Controls** to reduce screen clutter.
+- Quick deck controls and the master/crossfader/record dock remain available while browsing workspace panels.
+
 ## Stem separation
 - Demucs v4.1.0 htdemucs_6s is an optional on-device six-stem engine. Its approximately 55 MB model is downloaded only when requested; it is not bundled inside the APK.
 - Outputs: drums, bass, other, vocals, guitar, piano and a combined Instrumental WAV without vocals. Files are copied to Music / DJ FULANI PRO / Separated.
-- Requires arm64-v8a and Android 10 / API 29 or newer. It uses one segment worker below 8 GB RAM and two at or above 8 GB. Processing is memory-intensive and performance depends on the phone.
+- Requires arm64-v8a and Android 10 / API 29 or newer. The app defaults to one segment worker and CPU inference for broader Android GPU compatibility. It reserves one CPU core for the system where possible; the engine parallelizes inference maths over the remaining cores. Processing is memory-intensive and speed depends on the phone. Vulkan GPU inference remains available in the native engine but is not enabled by default because GPU support varies by device.
 
 ## Tempo processing and licensing
 - SoundTouch 2.4.1 is used for independent tempo adjustment while preserving pitch. SoundTouch is licensed under LGPL-2.1; see `THIRD_PARTY_NOTICES.md` and the upstream source.
