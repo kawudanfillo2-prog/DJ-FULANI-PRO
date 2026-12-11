@@ -61,6 +61,10 @@ jobs:
           echo "c8293b7b787e73b40ad5e899624dbe08763268031543ef7ebcab53f8e78da66f  learned-beats/models/beat-this-final0.onnx" | sha256sum -c -
           mkdir -p app/src/main/assets
           cp learned-beats/models/beat-this-final0.onnx app/src/main/assets/beat-this-final0.onnx
+          curl -fL --retry 3 --retry-delay 2 -o htdemucs_6s.safetensors https://huggingface.co/adefossez/HTDemucs-6s/resolve/3c5ee475be622df764938de97e4281a7b07ffa58/5c90dfd2.safetensors
+          test "$(wc -c < htdemucs_6s.safetensors)" -gt 50000000
+          echo "d2a1745f0744721f6b8ca5bf469b67c651ea5ed1b52998cab033b2158609d411  htdemucs_6s.safetensors" | sha256sum -c -
+          cp htdemucs_6s.safetensors app/src/main/assets/htdemucs_6s.safetensors
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
