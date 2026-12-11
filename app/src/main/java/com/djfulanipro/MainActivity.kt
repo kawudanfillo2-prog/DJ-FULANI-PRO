@@ -1142,7 +1142,7 @@ class MainActivity : Activity() {
         }
         val token = ++deck.analysisToken
         deck.status.text = "ANALYZING TEMPO…"
-        Thread {
+        Thread({
             val result = BpmAnalyzer.analyze(this, uri)
             runOnUiThread {
                 if (isFinishing || index !in decks.indices || decks[index].analysisToken != token) return@runOnUiThread
@@ -1164,7 +1164,11 @@ class MainActivity : Activity() {
                     toast("Detected %.1f BPM on Deck %s".format(result.bpm, 'A' + index))
                 }
             }
-        }.start()
+        }, "DJ-FULANI-bpm-analysis").apply {
+            // Tempo analysis must never compete with playback or UI rendering.
+            priority = Thread.MIN_PRIORITY
+            start()
+        }
     }
 
     private fun toggleDeck(index: Int) {
