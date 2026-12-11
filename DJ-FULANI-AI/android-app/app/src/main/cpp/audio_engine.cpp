@@ -23,8 +23,9 @@ public:
                                            int32_t frames) override {
         auto* out = static_cast<float*>(audioData);
         const int32_t channels = outputChannels_.load(std::memory_order_relaxed);
-        const float gain0 = gains_[0].load(std::memory_order_relaxed);
-        const float gain1 = gains_[1].load(std::memory_order_relaxed);
+        const float crossfade = crossfader_.load(std::memory_order_relaxed);
+        const float gain0 = gains_[0].load(std::memory_order_relaxed) * (1.0f - crossfade);
+        const float gain1 = gains_[1].load(std::memory_order_relaxed) * crossfade;
         const bool play0 = playing_[0].load(std::memory_order_relaxed);
         const bool play1 = playing_[1].load(std::memory_order_relaxed);
         std::uint64_t p0 = positions_[0].load(std::memory_order_relaxed);
@@ -126,6 +127,9 @@ public:
         if (deck >= 0 && deck < kDeckCount)
             gains_[deck].store(std::clamp(value, 0.0f, 1.5f), std::memory_order_relaxed);
     }
+    void crossfade(float value) {
+        crossfader_.store(std::clamp(value, 0.0f, 1.0f), std::memory_order_relaxed);
+    }
     int sampleRate() const { return stream_ ? stream_->getSampleRate() : 0; }
 
 private:
@@ -136,6 +140,7 @@ private:
     std::array<std::atomic<bool>, kDeckCount> playing_{};
     std::array<std::atomic<float>, kDeckCount> gains_{{1.0f, 1.0f}};
     std::atomic<int32_t> outputChannels_{2};
+    std::atomic<float> crossfader_{0.0f};
 };
 
 std::unique_ptr<Mixer> gMixer;
@@ -182,6 +187,10 @@ Java_com_djfulaniai_NativeAudioEngine_nativeStopDeck(JNIEnv*, jobject, jint deck
 extern "C" JNIEXPORT void JNICALL
 Java_com_djfulaniai_NativeAudioEngine_nativeSetGain(JNIEnv*, jobject, jint deck, jfloat gain) {
     if (gMixer) gMixer->gain(deck, gain);
+}
+extern "C" JNIEXPORT void JNICALL
+Java_com_djfulaniai_NativeAudioEngine_nativeSetCrossfader(JNIEnv*, jobject, jfloat value) {
+    if (gMixer) gMixer->crossfade(value);
 }
 extern "C" JNIEXPORT jint JNICALL
 Java_com_djfulaniai_NativeAudioEngine_nativeSampleRate(JNIEnv*, jobject) {
