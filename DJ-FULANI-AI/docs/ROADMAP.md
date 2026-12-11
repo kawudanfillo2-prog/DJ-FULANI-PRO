@@ -8,7 +8,8 @@
 - [x] Initial C++20/Oboe dual-deck PCM mixer scaffold and Kotlin JNI wrapper.
 - [x] Android MediaExtractor/MediaCodec short-preview decode and per-deck load/play/stop controls.
 - [x] Native two-deck crossfader with continuous gain blending.
-- [x] Run CI successfully and add Android Gradle/NDK build validation (initial pipeline passed; subsequent crossfader change is being revalidated).
+- [x] Android Gradle/NDK build validation (verify the latest workflow run before release).
+- [x] Improve alignment confidence using circular phase concentration and beat-interval regularity; add regression tests for wraparound, jitter, irregular grids and invalid timestamps.
 - [ ] Replace short preview buffers with safe full-track PCM streaming/ring buffers.
 - [ ] Add safe deck-buffer swapping and robust resampling.
 - [ ] Add API authentication, cloud job queue, private storage and retention/deletion controls.
@@ -16,6 +17,6 @@
 - [ ] Train/evaluate kick/snare classifier on labeled audio.
 - [ ] Implement pitch-preserving time stretch and BPM/phase synchronization.
 - [ ] Add shared-clock phase lock and smooth drift correction.
-- [ ] Add crossfader, meters, limiter, vocal separation and replacement mix.
+- [ ] Add meters, limiter, vocal separation and replacement mix.
 - [ ] Add effects, recording, mixtape studio and mastering.
 - [ ] Run physical-device latency, thermal and long-duration tests.
