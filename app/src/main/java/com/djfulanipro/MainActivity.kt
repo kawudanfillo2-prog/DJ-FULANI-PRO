@@ -429,8 +429,8 @@ class MainActivity : Activity() {
     }
 
     private fun showBrowserDialog() {
-        AlertDialog.Builder(this).setTitle("IN-APP MUSIC BROWSER")
-            .setItems(arrayOf("BROWSE FOLDERS • LOAD TO DECK A", "BROWSE FOLDERS • LOAD TO DECK B")) { _, which ->
+        AlertDialog.Builder(this).setTitle("DJ FULANI PRO • MUSIC LIBRARY")
+            .setItems(arrayOf("OPEN MUSIC LIBRARY • DECK A", "OPEN MUSIC LIBRARY • DECK B")) { _, which ->
                 openDeckPicker(which)
             }
             .setNegativeButton("CANCEL", null).show()
