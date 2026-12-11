@@ -170,16 +170,28 @@ internal object BpmAnalyzer {
         if (bestLag == 0 || bestScore < 0.08) return null
         val bpm = (6000f / bestLag).coerceIn(60f, 182f)
 
-        // Find the first strong transient near the start as an initial beat-grid anchor.
-        val threshold = max(mean * 0.12f, onset.maxOrNull()?.times(0.22f) ?: 0f)
-        var first = -1
-        for (i in 3 until minOf(onset.size, bestLag * 8)) {
-            if (onset[i] >= threshold && onset[i] >= onset[i - 1] && onset[i] >= onset[i + 1]) {
-                first = i
-                break
+        // Estimate the repeating beat-grid phase across the whole analysis window.
+        // Choosing the first loud transient can lock to a snare/off-beat and make
+        // two otherwise matched tracks sound as if they are slipping.
+        var bestPhase = 0
+        var bestPhaseScore = Double.NEGATIVE_INFINITY
+        for (phase in 0 until bestLag) {
+            var score = 0.0
+            var count = 0
+            var frame = phase
+            while (frame < onset.size) {
+                val value = onset[frame].toDouble()
+                score += value * value
+                count++
+                frame += bestLag
+            }
+            val normalized = score / count.coerceAtLeast(1)
+            if (normalized > bestPhaseScore) {
+                bestPhaseScore = normalized
+                bestPhase = phase
             }
         }
-        val beatZeroMs = if (first >= 0) first * 10L else 0L
+        val beatZeroMs = bestPhase * 10L
         val peak = envelope.maxOrNull()?.coerceAtLeast(1e-6f) ?: 1f
         val waveform = FloatArray(160) { index ->
             val start = index * envelope.size / 160
