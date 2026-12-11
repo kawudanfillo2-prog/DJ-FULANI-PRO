@@ -1,7 +1,7 @@
 name: Android APK Build
 
 concurrency:
-  group: dj-fulani-pro-${{ github.head_ref || github.ref }}
+  group: dj-fulani-pro-${{ github.head_ref || github.ref_name }}
   cancel-in-progress: true
 
 on:
