@@ -287,11 +287,11 @@
             setPadding(dp(2), dp(3), dp(2), dp(3))
         }
         faderRow.addView(createChannelFader(0, BLUE), LinearLayout.LayoutParams(0,
-            0, 1f))
+            LinearLayout.LayoutParams.MATCH_PARENT, 1f))
         faderRow.addView(createLedMeter(), LinearLayout.LayoutParams(dp(25),
             LinearLayout.LayoutParams.MATCH_PARENT))
         faderRow.addView(createChannelFader(1, RED), LinearLayout.LayoutParams(0,
-            0, 1f))
+            LinearLayout.LayoutParams.MATCH_PARENT, 1f))
         panel.addView(faderRow, LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f
         ))
@@ -387,7 +387,7 @@
             return consoleButton("$icon\n$title", accent, action).apply {
                 textSize = 8f
                 minHeight = dp(62)
-                maxLines = 2
+                maxLines = 3
                 setPadding(dp(1), dp(1), dp(1), dp(1))
                 background = GradientDrawable().apply {
                     setColor(Color.rgb(15, 23, 36))
@@ -1972,6 +1972,8 @@
     }
 
     companion object {
+        private val BLUE = Color.rgb(0, 160, 255)
+        private val RED = Color.rgb(245, 27, 55)
         private const val REQUEST_DECK_MEDIA = 4102
         private const val REQUEST_SAMPLER_BASE = 4200
         private const val REQUEST_RECORD_OUTPUT = 4300
