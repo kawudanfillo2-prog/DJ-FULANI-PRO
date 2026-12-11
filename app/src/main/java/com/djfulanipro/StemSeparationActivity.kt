@@ -22,8 +22,6 @@ import java.io.FileInputStream
 import java.io.FileOutputStream
 import java.io.EOFException
 import java.io.IOException
-import java.net.HttpURLConnection
-import java.net.URL
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.security.MessageDigest
@@ -38,7 +36,6 @@ class StemSeparationActivity : Activity() {
     private var selectedUri: Uri? = null
     private var working = false
     private val cancelled = AtomicBoolean(false)
-    @Volatile private var activeConnection: HttpURLConnection? = null
 
     private val modelFile: File
         get() = File(File(filesDir, "stem-models"), "htdemucs_6s.safetensors")
@@ -49,6 +46,7 @@ class StemSeparationActivity : Activity() {
         window.navigationBarColor = Color.rgb(5, 9, 16)
         buildScreen()
         refreshModelState()
+        prepareBundledModel()
     }
 
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
@@ -80,12 +78,12 @@ class StemSeparationActivity : Activity() {
             11f, Color.rgb(45, 200, 255)
         ))
         root.addView(text(
-            "Model Demucs v4.1.0 • kusan 55 MB. Za a sauke shi sau daya; ba ya cikin APK.",
+            "Model Demucs v4.1.0 • 54.9 MB • an haɗa shi cikin APK; yana aiki ba tare da internet ba.",
             10f, Color.LTGRAY
         ))
         chooseButton = action("1 • ZABI WAKA") { pickAudio() }
         root.addView(chooseButton)
-        modelButton = action("2 • SAUKE STEM MODEL (55 MB)") { downloadModel() }
+        modelButton = action("2 • BUILT-IN STEM MODEL (54.9 MB)") { prepareBundledModel() }
         root.addView(modelButton)
         separateButton = action("3 • RABA WAKA") { separateSelectedTrack() }
         root.addView(separateButton)
@@ -96,7 +94,7 @@ class StemSeparationActivity : Activity() {
         root.addView(progress, LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT, dp(10)
         ))
-        status = text("Zaɓi waka, sannan ka sauke model idan ba ya cikin wayarka.", 11f, Color.LTGRAY)
+        status = text("Ana shirya model ɗin da aka saka cikin app…", 11f, Color.LTGRAY)
         root.addView(status)
         root.addView(text("ABUBUWAN DA ZAKA SAMU", 13f, Color.rgb(45, 200, 255)))
         listOf(
@@ -119,7 +117,8 @@ class StemSeparationActivity : Activity() {
 
     private fun refreshModelState() {
         val ready = modelFile.exists() && modelFile.length() > 50_000_000L
-        modelButton.text = if (ready) "MODEL READY ✓ • SAKE SAUKEWA" else "2 • SAUKE STEM MODEL (55 MB)"
+        modelButton.text = if (ready) "MODEL READY ✓ • INCLUDED IN APP" else "PREPARING BUILT-IN STEM MODEL…"
+        modelButton.isEnabled = !working && !ready
         separateButton.isEnabled = ready && selectedUri != null && !working
     }
 
@@ -170,37 +169,52 @@ class StemSeparationActivity : Activity() {
         }
     }
 
-    private fun downloadModel() {
+    /**
+     * The 54.9 MB Demucs weights are packaged inside the APK. Copy them to the
+     * app-private model directory on first use; no network request or manual download.
+     */
+    private fun prepareBundledModel() {
         if (working) return
+        if (modelFile.isFile && modelFile.length() > 50_000_000L) {
+            status.text = "MODEL READY ✓ • OFFLINE • BUNDLED IN APK"
+            refreshModelState()
+            toast("Demucs stem model is already installed.")
+            return
+        }
         beginWork()
-        status.text = "Ana sauke Demucs model…"
+        modelButton.text = "INSTALLING BUILT-IN MODEL…"
+        status.text = "Ana shirya Demucs 6-stem model daga cikin APK…"
         Thread {
             val part = File(modelFile.parentFile, modelFile.name + ".part")
             try {
                 modelFile.parentFile?.mkdirs()
-
-                // Keep partial bytes after a network interruption and verify the
-                // complete model before promoting it to the live model path.
-                var verified = false
-                for (verificationAttempt in 1..2) {
-                    downloadModelResumable(part)
-                    val actualHash = sha256File(part)
-                    if (actualHash.equals(MODEL_SHA256, ignoreCase = true)) {
-                        verified = true
-                        break
-                    }
-                    part.delete()
-                    if (verificationAttempt == 1) {
-                        updateProgress(
-                            0f,
-                            "An sauke bayanai amma SHA-256 bai dace ba. Ana sake sauke cikakkiyar model…"
-                        )
+                if (part.exists()) part.delete()
+                assets.open(STEM_MODEL_ASSET).use { input ->
+                    FileOutputStream(part).use { output ->
+                        val buffer = ByteArray(1024 * 1024)
+                        var copied = 0L
+                        while (true) {
+                            if (cancelled.get()) throw InterruptedException("An soke shirya model.")
+                            val count = input.read(buffer)
+                            if (count < 0) break
+                            output.write(buffer, 0, count)
+                            copied += count
+                            updateProgress(
+                                (copied.toFloat() / STEM_MODEL_BYTES).coerceIn(0f, 1f),
+                                "Ana saka built-in Demucs model… " + (copied / (1024 * 1024)) + " / 55 MB"
+                            )
+                        }
+                        output.fd.sync()
                     }
                 }
-                if (!verified) {
-                    throw IllegalStateException("SHA-256 bai yi daidai ba bayan sake saukewa. Ba a saka model ɗin ba.")
+                if (cancelled.get()) throw InterruptedException("An soke shirya model.")
+                if (part.length() != STEM_MODEL_BYTES) {
+                    throw IOException("Built-in Demucs model size check failed.")
                 }
-
+                val actualHash = sha256File(part)
+                if (!actualHash.equals(MODEL_SHA256, ignoreCase = true)) {
+                    throw IOException("Built-in Demucs model checksum bai yi daidai ba.")
+                }
                 if (modelFile.exists() && !modelFile.delete()) {
                     throw IOException("Ba a iya maye gurbin tsohon model ba.")
                 }
@@ -210,161 +224,22 @@ class StemSeparationActivity : Activity() {
                 }
                 runOnUiThread {
                     progress.progress = 100
-                    status.text = "MODEL READY ✓ • Yanzu za ka iya raba waka."
+                    status.text = "MODEL READY ✓ • OFFLINE • BUNDLED IN APK"
                     endWork()
+                    toast("Demucs model ya shirya. Babu download da ake buƙata.")
                 }
-            } catch (e: Exception) {
+            } catch (error: Exception) {
+                part.delete()
                 runOnUiThread {
                     status.text = if (cancelled.get()) {
-                        "An soke saukarwa. An bar abin da ya sauka domin a ci gaba daga nan."
+                        "An soke shirya model. Ka sake buɗe wannan shafin domin a sake shirya shi."
                     } else {
-                        "Download bai yi nasara ba: ${e.message}"
+                        "Ba a iya shirya built-in model ba: " + error.message
                     }
                     endWork()
                 }
-            } finally {
-                activeConnection?.disconnect()
-                activeConnection = null
             }
         }.start()
-    }
-
-    /**
-     * Resume with HTTP Range when the connection drops. If a mirror ignores Range,
-     * restart safely instead of appending a second full model to the partial file.
-     */
-    private fun downloadModelResumable(part: File) {
-        val maxAttempts = 6
-        var lastError: Exception? = null
-
-        for (attempt in 1..maxAttempts) {
-            if (cancelled.get()) throw InterruptedException("An soke saukarwa.")
-            var connection: HttpURLConnection? = null
-            try {
-                val offset = if (part.exists()) part.length() else 0L
-                connection = (URL(MODEL_URL).openConnection() as HttpURLConnection).apply {
-                    requestMethod = "GET"
-                    connectTimeout = 45_000
-                    readTimeout = 90_000
-                    instanceFollowRedirects = true
-                    useCaches = false
-                    setRequestProperty("Accept-Encoding", "identity")
-                    setRequestProperty("Accept", "application/octet-stream")
-                    setRequestProperty("User-Agent", "DJ-FULANI-PRO Android")
-                    setRequestProperty("Connection", "close")
-                    if (offset > 0L) setRequestProperty("Range", "bytes=$offset-")
-                }
-                activeConnection = connection
-
-                val responseCode = connection.responseCode
-                val contentRange = connection.getHeaderField("Content-Range").orEmpty()
-                val rangeMatch = CONTENT_RANGE_REGEX.find(contentRange)
-
-                val append: Boolean
-                val totalBytes: Long
-                val expectedResponseBytes: Long
-
-                when (responseCode) {
-                    HttpURLConnection.HTTP_PARTIAL -> {
-                        val match = rangeMatch
-                            ?: throw IOException("Server bai bayar da ingantaccen Content-Range ba.")
-                        val rangeStart = match.groupValues[1].toLong()
-                        val rangeEnd = match.groupValues[2].toLong()
-                        val remoteTotal = match.groupValues[3].toLong()
-                        if (rangeStart != offset || rangeEnd < rangeStart || remoteTotal <= rangeEnd) {
-                            part.delete()
-                            throw IOException("Bayanin Range daga server bai yi daidai ba; an share guntun fayil ɗin.")
-                        }
-                        append = offset > 0L
-                        totalBytes = remoteTotal
-                        expectedResponseBytes = rangeEnd - rangeStart + 1L
-                    }
-
-                    HttpURLConnection.HTTP_OK -> {
-                        append = false
-                        expectedResponseBytes = connection.contentLengthLong
-                        totalBytes = expectedResponseBytes
-                    }
-
-                    416 -> {
-                        val unsatisfied = UNSATISFIED_RANGE_REGEX.find(contentRange)
-                            ?.groupValues?.get(1)?.toLongOrNull()
-                        if (unsatisfied != null && offset == unsatisfied) return
-                        part.delete()
-                        throw IOException("Server ya ƙi Range request; an share guntun saukarwar domin a sake farawa.")
-                    }
-
-                    else -> throw IOException("HTTP $responseCode daga model server.")
-                }
-
-                val startingBytes = if (append) offset else 0L
-                var received = 0L
-                connection.inputStream.use { input ->
-                    FileOutputStream(part, append).use { output ->
-                        val buffer = ByteArray(256 * 1024)
-                        while (true) {
-                            if (cancelled.get()) throw InterruptedException("An soke saukarwa.")
-                            val count = input.read(buffer)
-                            if (count < 0) break
-                            output.write(buffer, 0, count)
-                            received += count
-                            val done = startingBytes + received
-                            val fraction = if (totalBytes > 0L) {
-                                done.toFloat() / totalBytes.toFloat()
-                            } else {
-                                done.toFloat() / (55f * 1024f * 1024f)
-                            }
-                            val sizeLabel = if (totalBytes > 0L) {
-                                "${done / (1024 * 1024)} / ${totalBytes / (1024 * 1024)} MB"
-                            } else {
-                                "${done / (1024 * 1024)} MB"
-                            }
-                            updateProgress(fraction, "Ana sauke model… $sizeLabel")
-                        }
-                        output.fd.sync()
-                    }
-                }
-
-                if (expectedResponseBytes > 0L && received != expectedResponseBytes) {
-                    throw EOFException("An katse haɗin saukarwa: an samu $received daga $expectedResponseBytes bytes.")
-                }
-                if (totalBytes > 0L && part.length() != totalBytes) {
-                    throw EOFException(
-                        "Saukarwar ba ta cika ba: ${part.length() / (1024 * 1024)} MB daga " +
-                            "${totalBytes / (1024 * 1024)} MB. Ana ci gaba daga inda ta tsaya."
-                    )
-                }
-                if (part.length() <= 50_000_000L) {
-                    throw EOFException("Fayil ɗin model bai kai cikakken girman da ake buƙata ba.")
-                }
-                return
-            } catch (e: InterruptedException) {
-                throw e
-            } catch (e: Exception) {
-                if (cancelled.get()) throw InterruptedException("An soke saukarwa.")
-                lastError = e
-                if (attempt == maxAttempts) {
-                    throw IOException("Ba a iya kammala saukarwar bayan ƙoƙari $maxAttempts: ${e.message}", e)
-                }
-                val savedBytes = if (part.exists()) part.length() else 0L
-                val fraction = savedBytes.toFloat() / (55f * 1024f * 1024f)
-                updateProgress(
-                    fraction,
-                    "Haɗin ya katse. Ana sake haɗawa ($attempt/$maxAttempts)… " +
-                        "${savedBytes / (1024 * 1024)} MB sun riga sun sauka; za a ci gaba daga nan."
-                )
-                try {
-                    Thread.sleep(1_000L * attempt.toLong())
-                } catch (interrupted: InterruptedException) {
-                    throw interrupted
-                }
-            } finally {
-                connection?.disconnect()
-                if (activeConnection === connection) activeConnection = null
-            }
-        }
-
-        throw IOException("Ba a iya sauke model ba.", lastError)
     }
 
     private fun sha256File(file: File): String {
@@ -578,7 +453,6 @@ class StemSeparationActivity : Activity() {
     private fun cancelOperation() {
         if (!working) return
         cancelled.set(true)
-        activeConnection?.disconnect()
         try { NativeStemEngine.cancel() } catch (_: Exception) { }
         status.text = "An aika soke aikin…"
     }
@@ -586,7 +460,6 @@ class StemSeparationActivity : Activity() {
     override fun onDestroy() {
         if (working) {
             cancelled.set(true)
-            activeConnection?.disconnect()
             try { NativeStemEngine.cancel() } catch (_: Exception) { }
         }
         super.onDestroy()
@@ -597,13 +470,8 @@ class StemSeparationActivity : Activity() {
 
     companion object {
         private const val REQUEST_STEM_AUDIO = 7701
-        private const val MODEL_URL =
-            "https://huggingface.co/adefossez/HTDemucs-6s/resolve/3c5ee475be622df764938de97e4281a7b07ffa58/5c90dfd2.safetensors"
-        private const val MODEL_SHA256 =
-            "d2a1745f0744721f6b8ca5bf469b67c651ea5ed1b52998cab033b2158609d411"
-        private val CONTENT_RANGE_REGEX =
-            Regex("""bytes\s+(\d+)-(\d+)/(\d+)""", RegexOption.IGNORE_CASE)
-        private val UNSATISFIED_RANGE_REGEX =
-            Regex("""bytes\s+\*/(\d+)""", RegexOption.IGNORE_CASE)
+        private const val STEM_MODEL_ASSET = "htdemucs_6s.safetensors"
+        private const val STEM_MODEL_BYTES = 57_573_704L
+        private const val MODEL_SHA256 = "d2a1745f0744721f6b8ca5bf469b67c651ea5ed1b52998cab033b2158609d411"
     }
 }
