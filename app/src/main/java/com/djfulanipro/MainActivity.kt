@@ -1866,8 +1866,12 @@ class MainActivity : Activity() {
 
         val masterBeatMs = 60_000.0 / master.bpm.toDouble()
         if (masterBeatMs <= 0.0) return
-        val masterRaw = (currentPositionMs(masterIndex) - master.beatZeroMs) / masterBeatMs
-        val masterPhase = masterRaw - floor(masterRaw)
+        val masterPosition = currentPositionMs(masterIndex)
+        val masterPhase = TempoSyncMath.phaseAtPosition(masterPosition, master.beatTimesMs)
+            ?: run {
+                val raw = (masterPosition - master.beatZeroMs) / masterBeatMs
+                raw - floor(raw)
+            }
 
         decks.forEachIndexed { index, deck ->
             if (index == masterIndex || !deck.syncEnabled || !deck.loaded || deck.bpm <= 0f) return@forEachIndexed
@@ -1875,8 +1879,12 @@ class MainActivity : Activity() {
             if (!targetPlaying) return@forEachIndexed
             val targetBeatMs = 60_000.0 / deck.bpm.toDouble()
             if (targetBeatMs <= 0.0) return@forEachIndexed
-            val targetRaw = (currentPositionMs(index) - deck.beatZeroMs) / targetBeatMs
-            val targetPhase = targetRaw - floor(targetRaw)
+            val targetPosition = currentPositionMs(index)
+            val targetPhase = TempoSyncMath.phaseAtPosition(targetPosition, deck.beatTimesMs)
+                ?: run {
+                    val raw = (targetPosition - deck.beatZeroMs) / targetBeatMs
+                    raw - floor(raw)
+                }
 
             // Positive wrapped error means the target is ahead and must slow down.
             val previous = deck.syncCorrection
