@@ -10,7 +10,7 @@ A separate, isolated online-first Android DJ project focused on intelligent Song
 - Sync-engine design and validation plan.\n- Circular beat-phase alignment proposal with confidence scoring and regression tests.\n- Dedicated GitHub Actions workflow for backend tests and Android debug APK build.
 
 ## Important limitations
-This is a development foundation, not a finished DJ product. Kick/snare candidates are not trained classifications; downbeat phase is provisional; tempo ratio is not full beat alignment; there is no production real-time mixer, time-stretch engine, cloud deployment, authentication, or validated APK yet.
+This is a development foundation, not a finished DJ product. Kick/snare candidates are not trained classifications; downbeat phase is provisional; tempo ratio is not full beat alignment; there is no production real-time mixer, time-stretch engine, or cloud deployment. The API supports an optional shared bearer key for protected deployments; per-user authentication and a validated release APK remain outstanding.
 
 ## Architecture
 - Android: Kotlin + Jetpack Compose.
