@@ -36,6 +36,7 @@ class StemSeparationActivity : Activity() {
     private var selectedUri: Uri? = null
     private var working = false
     private val cancelled = AtomicBoolean(false)
+    @Volatile private var activeConnection: HttpURLConnection? = null
 
     private val modelFile: File
         get() = File(File(filesDir, "stem-models"), "htdemucs_6s.safetensors")
@@ -180,6 +181,7 @@ class StemSeparationActivity : Activity() {
                     readTimeout = 120_000
                     instanceFollowRedirects = true
                 }
+                activeConnection = connection
                 connection.connect()
                 if (connection.responseCode !in 200..299)
                     throw IllegalStateException("HTTP ${connection.responseCode}")
@@ -202,6 +204,7 @@ class StemSeparationActivity : Activity() {
                     }
                 }
                 connection.disconnect()
+                activeConnection = null
                 val actualHash = digest.digest().joinToString("") {
                     "%02x".format(it.toInt() and 0xff)
                 }
@@ -221,9 +224,12 @@ class StemSeparationActivity : Activity() {
                 }
             } catch (e: Exception) {
                 runOnUiThread {
-                    status.text = "Download bai yi nasara ba: ${e.message}"
+                    status.text = if (cancelled.get()) "An soke sauke model." else "Download bai yi nasara ba: ${e.message}"
                     endWork()
                 }
+            } finally {
+                activeConnection?.disconnect()
+                activeConnection = null
             }
         }.start()
     }
@@ -244,9 +250,11 @@ class StemSeparationActivity : Activity() {
                 ).apply { deleteRecursively(); mkdirs() }
 
                 updateProgress(0f, "Ana decode waƙa…")
-                val decoded = PcmFileDecoder.decode(this, uri, rawFile) { fraction ->
-                    updateProgress(fraction * 0.22f, "Ana decode waƙa…")
-                }
+                val decoded = PcmFileDecoder.decode(
+                    this, uri, rawFile,
+                    progress = { fraction -> updateProgress(fraction * 0.22f, "Ana decode waƙa…") },
+                    shouldCancel = { cancelled.get() }
+                )
                 if (cancelled.get()) throw InterruptedException("Cancelled")
 
                 NativeStemEngine.prepareInput(
@@ -314,7 +322,7 @@ class StemSeparationActivity : Activity() {
                 }
             } catch (e: Exception) {
                 runOnUiThread {
-                    status.text = "Separation bai kammala ba: ${e.message}"
+                    status.text = if (cancelled.get()) "An soke aikin stem separation." else "Separation bai kammala ba: ${e.message}"
                     endWork()
                 }
             }
@@ -402,9 +410,20 @@ class StemSeparationActivity : Activity() {
     }
 
     private fun cancelOperation() {
+        if (!working) return
         cancelled.set(true)
+        activeConnection?.disconnect()
         try { NativeStemEngine.cancel() } catch (_: Exception) { }
         status.text = "An aika soke aikin…"
+    }
+
+    override fun onDestroy() {
+        if (working) {
+            cancelled.set(true)
+            activeConnection?.disconnect()
+            try { NativeStemEngine.cancel() } catch (_: Exception) { }
+        }
+        super.onDestroy()
     }
 
     private fun toast(message: String) =
