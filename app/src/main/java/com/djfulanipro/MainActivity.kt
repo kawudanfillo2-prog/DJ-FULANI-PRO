@@ -166,7 +166,7 @@ class MainActivity : Activity() {
                     if (deck.audioMode) seekAudioDeck(index, deck.loopStartMs, true)
                     else deck.player.seekTo(deck.loopStartMs)
                 }
-                if (playing) deck.playButton.text = "PAUSE"
+                if (playing) deck.playButton.text = "Ⅱ\\nPAUSE"
             }
             maintainSyncLock()
             mainHandler.postDelayed(this, 100)
@@ -253,7 +253,7 @@ class MainActivity : Activity() {
         decksRow.addView(createVirtualMixerPanel(), LinearLayout.LayoutParams(dp(188), -1))
         decksRow.addView(createDeck(1), LinearLayout.LayoutParams(0, -1, 1.08f))
         root.addView(decksRow, LinearLayout.LayoutParams(-1, 0, 1f))
-        root.addView(createBottomToolbar(), LinearLayout.LayoutParams(-1, dp(70)))
+        root.addView(createBottomToolbar(), LinearLayout.LayoutParams(-1, dp(60)))
         setContentView(root)
     }
 
@@ -269,7 +269,7 @@ class MainActivity : Activity() {
         header.addView(ImageView(this).apply {
             setImageResource(R.drawable.ic_dj_fulani_mark)
             scaleType = ImageView.ScaleType.FIT_CENTER
-        }, LinearLayout.LayoutParams(dp(42), dp(42)).apply { setMargins(dp(6), 0, dp(4), 0) })
+        }, LinearLayout.LayoutParams(dp(38), dp(38)).apply { setMargins(dp(6), 0, dp(4), 0) })
         val brand = TextView(this).apply {
             text = SpannableString("DJ FULANI PRO").apply {
                 setSpan(ForegroundColorSpan(Color.WHITE), 0, 3, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
@@ -283,8 +283,8 @@ class MainActivity : Activity() {
         header.addView(consoleButton("♛ VIRTUAL DJ STYLE", Color.rgb(54, 72, 98)) {
             toast("DJ FULANI PRO • Two-deck Virtual DJ console.")
         }, LinearLayout.LayoutParams(dp(164), dp(38)).apply { setMargins(dp(5), 0, dp(5), 0) })
-        header.addView(consoleButton("▣", BLUE) { showBrowserDialog() }, LinearLayout.LayoutParams(dp(42), dp(40)))
-        header.addView(consoleButton("⚙", Color.rgb(126, 145, 171)) { showSettingsDialog() }, LinearLayout.LayoutParams(dp(42), dp(40)))
+        header.addView(consoleButton("▣", BLUE) { showBrowserDialog() }, LinearLayout.LayoutParams(dp(38), dp(36)))
+        header.addView(consoleButton("⚙", Color.rgb(126, 145, 171)) { showSettingsDialog() }, LinearLayout.LayoutParams(dp(38), dp(36)))
         header.addView(consoleButton("▥", RED) {
             startActivity(Intent(this, StemSeparationActivity::class.java))
         }, LinearLayout.LayoutParams(dp(42), dp(40)))
@@ -912,8 +912,8 @@ class MainActivity : Activity() {
         }
         deckTimeLabels[index] = timeLabel
         val top = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-        top.addView(title, LinearLayout.LayoutParams(0, dp(28), 1f))
-        top.addView(timeLabel, LinearLayout.LayoutParams(dp(77), dp(28)))
+        top.addView(title, LinearLayout.LayoutParams(0, dp(22), 1f))
+        top.addView(timeLabel, LinearLayout.LayoutParams(dp(77), dp(22)))
         trackCard.addView(top)
 
         val status = label(if (isLeft) "DECK A • READY" else "DECK B • READY", 8f, accent).apply { maxLines = 1 }
@@ -923,10 +923,10 @@ class MainActivity : Activity() {
         }.apply { textSize = 7f }
         val loadButton = consoleButton("LOAD ▣", accent) { openDeckPicker(index) }.apply { textSize = 8f }
         val infoRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-        infoRow.addView(status, LinearLayout.LayoutParams(0, dp(26), 1f))
-        infoRow.addView(bpmButton, LinearLayout.LayoutParams(dp(63), dp(27)))
-        infoRow.addView(masterButton, LinearLayout.LayoutParams(dp(65), dp(27)))
-        infoRow.addView(loadButton, LinearLayout.LayoutParams(dp(56), dp(27)))
+        infoRow.addView(status, LinearLayout.LayoutParams(0, dp(22), 1f))
+        infoRow.addView(bpmButton, LinearLayout.LayoutParams(dp(63), dp(23)))
+        infoRow.addView(masterButton, LinearLayout.LayoutParams(dp(65), dp(23)))
+        infoRow.addView(loadButton, LinearLayout.LayoutParams(dp(56), dp(23)))
         trackCard.addView(infoRow)
 
         val waveform = WaveformView(this, accent).apply {
@@ -936,10 +936,10 @@ class MainActivity : Activity() {
                     (0.5f + 0.5f * kotlin.math.sin(i * 0.083f))).coerceIn(0.06f, 0.94f)
             })
         }
-        trackCard.addView(waveform, LinearLayout.LayoutParams(-1, dp(51)))
+        trackCard.addView(waveform, LinearLayout.LayoutParams(-1, dp(38)))
         val seek = SeekBar(this).apply { max = 1000; progress = 0; setPadding(dp(1), 0, dp(1), 0) }
         setConsoleSeekColors(seek, accent)
-        trackCard.addView(seek, LinearLayout.LayoutParams(-1, dp(17)))
+        trackCard.addView(seek, LinearLayout.LayoutParams(-1, dp(12)))
         panel.addView(trackCard)
 
         val player = ExoPlayer.Builder(this).build()
@@ -999,11 +999,11 @@ class MainActivity : Activity() {
         val transportViews = if (isLeft) listOf(play, cueButton, setCueButton, loopButton)
             else listOf(loopButton, setCueButton, cueButton, play)
         transportViews.forEach { view ->
-            transport.addView(view, LinearLayout.LayoutParams(0, dp(48), 1f).apply {
+            transport.addView(view, LinearLayout.LayoutParams(0, dp(43), 1f).apply {
                 setMargins(dp(2), dp(2), dp(2), dp(2))
             })
         }
-        panel.addView(transport, LinearLayout.LayoutParams(-1, dp(52)))
+        panel.addView(transport, LinearLayout.LayoutParams(-1, dp(47)))
         panel.addView(videoView, LinearLayout.LayoutParams(-1, dp(62)))
 
         val deck = DeckUi(
@@ -1387,7 +1387,7 @@ class MainActivity : Activity() {
                     runOnUiThread {
                         deck.durationMs = duration
                         deck.loaded = true
-                        deck.playButton.text = "PLAY"
+                        deck.playButton.text = "▶\\nPLAY"
                         deck.status.text = "PCM DECK READY • SHARED CLOCK"
                         if (duration > 0L) deck.seek.max =
                             duration.coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
@@ -1503,7 +1503,7 @@ class MainActivity : Activity() {
             deck.audioPlaying = !deck.audioPlaying
             NativeAudioBridge.nativeSetDeckPlaying(index, deck.audioPlaying)
             deck.status.text = if (deck.audioPlaying) "PLAYING • SHARED MIXER" else "PAUSED"
-            deck.playButton.text = if (deck.audioPlaying) "PAUSE" else "PLAY"
+            deck.playButton.text = if (deck.audioPlaying) "Ⅱ\\nPAUSE" else "▶\\nPLAY"
             return
         }
         if (deck.player.playbackState != Player.STATE_READY) {
@@ -1517,7 +1517,7 @@ class MainActivity : Activity() {
         } else {
             deck.player.play()
             deck.status.text = "PLAYING"
-            deck.playButton.text = "PAUSE"
+            deck.playButton.text = "Ⅱ\\nPAUSE"
         }
     }
 
@@ -1847,6 +1847,8 @@ class MainActivity : Activity() {
     }
 
     companion object {
+        private val BLUE = Color.rgb(0, 160, 255)
+        private val RED = Color.rgb(245, 27, 55)
         private const val REQUEST_DECK_MEDIA = 4102
         private const val REQUEST_SAMPLER_BASE = 4200
         private const val REQUEST_RECORD_OUTPUT = 4300
