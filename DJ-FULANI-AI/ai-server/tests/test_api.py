@@ -42,3 +42,23 @@ def test_empty_upload_is_rejected():
         files={"file": ("empty.wav", b"", "audio/wav")},
     )
     assert response.status_code == 400
+
+
+def test_upload_size_limit_is_enforced_in_chunks(monkeypatch):
+    monkeypatch.setattr(main, "MAX_UPLOAD_BYTES", 8)
+    response = client.post(
+        "/v1/analyze/track",
+        files={"file": ("large.wav", b"0123456789", "audio/wav")},
+    )
+    assert response.status_code == 413
+
+
+def test_exact_upload_limit_is_accepted_by_storage(monkeypatch, tmp_path):
+    monkeypatch.setattr(main, "MAX_UPLOAD_BYTES", 8)
+    monkeypatch.setattr(main, "analyze_audio", lambda _path: type(
+        "Result", (), {"to_dict": lambda self: {"bpm": 120.0}})())
+    response = client.post(
+        "/v1/analyze/track",
+        files={"file": ("limit.wav", b"12345678", "audio/wav")},
+    )
+    assert response.status_code == 200
