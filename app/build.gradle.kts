@@ -35,7 +35,6 @@ android {
 dependencies {
     implementation("androidx.media3:media3-exoplayer:1.11.1")
     implementation("androidx.media3:media3-ui:1.11.1")
-    implementation("androidx.documentfile:documentfile:1.0.1")
     implementation("io.github.adrielggmotion.beatweave:learned-beats:0.10.0")
     implementation("com.google.oboe:oboe:1.11.0")
     testImplementation("junit:junit:4.13.2")
