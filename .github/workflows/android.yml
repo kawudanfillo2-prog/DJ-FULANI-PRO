@@ -5,7 +5,7 @@ concurrency:
 
 on:
   push:
-    branches: [main, feature/ai-beat-sync-inapp-browser-v0.8]
+    branches: [main]
   workflow_dispatch:
 jobs:
   build-debug-apk:
