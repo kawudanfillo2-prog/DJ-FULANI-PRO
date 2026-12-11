@@ -9,6 +9,7 @@ on:
     branches:
       - main
       - fix/sync-network-permissions
+      - fix/picker-responsiveness-sync-lock
   pull_request:
     branches:
       - main
