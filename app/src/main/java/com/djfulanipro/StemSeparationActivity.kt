@@ -8,6 +8,7 @@ import android.graphics.Color
 import android.net.Uri
 import android.os.Bundle
 import android.os.Environment
+import android.os.SystemClock
 import android.provider.MediaStore
 import android.widget.Button
 import android.widget.LinearLayout
@@ -416,25 +417,43 @@ class StemSeparationActivity : Activity() {
                 }
                 if (cancelled.get()) throw InterruptedException("Cancelled")
 
+                // The raw decoded PCM is no longer needed after prepareInput.
+                // Removing it reduces storage pressure before native inference.
+                rawFile.delete()
+                if (cancelled.get()) throw InterruptedException("Cancelled")
+
                 updateProgress(0.38f, "Ana loda Demucs model…")
                 NativeStemEngine.loadModel(modelFile.absolutePath)
-                val engineInfo = NativeStemEngine.computeInfo(gpu = true, computeThreads = 0)
-                updateProgress(0.42f, "Engine: $engineInfo • Ana raba stems…")
 
-                val am = getSystemService(ACTIVITY_SERVICE) as ActivityManager
-                val mem = ActivityManager.MemoryInfo()
-                am.getMemoryInfo(mem)
-                val threads = if (mem.totalMem >= 8L * 1024L * 1024L * 1024L) 2 else 1
+                // The Vulkan backend is not tuned for every Android GPU. Use the
+                // reliable CPU path by default, with one 7.8-second segment in RAM.
+                // The engine still parallelizes the maths across CPU cores, leaving
+                // one core free where possible for Android and the UI.
+                val cpuThreads = (Runtime.getRuntime().availableProcessors() - 1).coerceAtLeast(1)
+                val engineInfo = NativeStemEngine.computeInfo(gpu = false, computeThreads = cpuThreads)
+                updateProgress(0.42f, "CPU SAFE MODE • $engineInfo • Ana fara aikin separation…")
 
+                val separationStartedAt = SystemClock.elapsedRealtime()
                 NativeStemEngine.separate(
                     preparedFile.absolutePath,
                     outputDir.absolutePath,
                     selected = setOf("drums", "bass", "other", "vocals", "guitar", "piano"),
-                    threads = threads,
-                    computeThreads = 0,
-                    gpu = true,
+                    threads = 1,
+                    computeThreads = cpuThreads,
+                    gpu = false,
                     listener = NativeStemEngine.ProgressListener { fraction, stage ->
-                        updateProgress(0.42f + fraction * 0.52f, stage)
+                        val elapsedSeconds = ((SystemClock.elapsedRealtime() - separationStartedAt) / 1000L)
+                        val elapsedLabel = "%02d:%02d".format(elapsedSeconds / 60L, elapsedSeconds % 60L)
+                        val percent = (fraction * 100f).toInt().coerceIn(0, 100)
+                        val detail = if (fraction <= 0f) {
+                            "Ana sarrafa segment na farko"
+                        } else {
+                            "An kammala kusan $percent% na segments"
+                        }
+                        updateProgress(
+                            0.42f + fraction * 0.52f,
+                            "$detail • lokaci $elapsedLabel • $stage"
+                        )
                         !cancelled.get()
                     }
                 )
