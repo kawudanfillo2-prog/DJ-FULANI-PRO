@@ -19,8 +19,10 @@ def test_phase_wraparound():
 
 
 def test_jittered_grid_remains_candidate():
-    song = [i * 0.5 + (0.004 if i % 2 else -0.004) for i in range(16)]
-    beat = [0.125 + i * 0.5 + (0.003 if i % 3 else -0.003) for i in range(16)]
+    # Keep the first timestamp non-negative: analysis timestamps are relative
+    # to the beginning of a track and cannot precede time zero.
+    song = [0.01 + i * 0.5 + (0.004 if i % 2 else -0.004) for i in range(16)]
+    beat = [0.135 + i * 0.5 + (0.003 if i % 3 else -0.003) for i in range(16)]
     result = propose_alignment(song, beat, 120, 120)
     assert result.status == "candidate"
     assert result.beat_playback_offset_seconds is not None
