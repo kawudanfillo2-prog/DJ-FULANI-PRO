@@ -48,6 +48,22 @@ class TempoSyncMathTest {
         assertEquals(4_090L, aligned)
     }
 
+    @Test fun alignsUsingMeasuredBeatIntervalsRatherThanAverageBpm() {
+        val aligned = TempoSyncMath.alignUsingBeatGrids(
+            masterPositionMs = 1_250L,
+            masterBeatTimesMs = longArrayOf(0L, 500L, 1_000L, 1_500L, 2_000L),
+            targetPositionMs = 4_100L,
+            targetBeatTimesMs = longArrayOf(3_000L, 3_520L, 4_050L, 4_580L, 5_100L)
+        )
+        // Master is halfway through its 1,000..1,500 interval.
+        // Target keeps its current 4,050..4,580 interval and takes the same phase.
+        assertEquals(4_315L, aligned)
+    }
+
+    @Test fun beatGridPhaseRejectsPositionsOutsideAnalyzedMasterClock() {
+        assertNull(TempoSyncMath.phaseAtPosition(2_100L, longArrayOf(0L, 500L, 1_000L, 1_500L, 2_000L)))
+    }
+
     @Test fun phaseCorrectionSlowsDownWhenTargetIsAhead() {
         val correction = TempoSyncMath.phaseCorrection(1f, 0.30, 0.10)
         assertEquals(true, correction < 1f)
