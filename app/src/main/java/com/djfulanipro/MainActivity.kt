@@ -69,6 +69,7 @@ class MainActivity : Activity() {
         var eqMid: Float = 1f,
         var eqHigh: Float = 1f,
         var analysisToken: Int = 0,
+        var loadToken: Int = 0,
         var loaded: Boolean = false,
         var dragging: Boolean = false,
         var gain: Float = 0.82f,
@@ -990,7 +991,7 @@ class MainActivity : Activity() {
 
     private fun loadTrack(index: Int, uri: Uri) {
         val deck = decks[index]
-        val loadToken = ++deck.analysisToken
+        val loadToken = ++deck.loadToken
         val previousDecoder = deck.decoder
         deck.decoder = null
         deck.mediaUri = uri
@@ -1020,7 +1021,7 @@ class MainActivity : Activity() {
                 val mime = contentResolver.getType(uri).orEmpty()
 
                 runOnUiThread {
-                    if (isFinishing || deck.analysisToken != loadToken || deck.mediaUri != uri) {
+                    if (isFinishing || deck.loadToken != loadToken || deck.mediaUri != uri) {
                         return@runOnUiThread
                     }
                     deck.player.stop()
@@ -1036,7 +1037,7 @@ class MainActivity : Activity() {
                             applicationContext, index, uri, 0L,
                             onReady = { duration, _ ->
                                 runOnUiThread {
-                                    if (deck.analysisToken != loadToken) return@runOnUiThread
+                                    if (deck.loadToken != loadToken) return@runOnUiThread
                                     deck.durationMs = duration
                                     deck.loaded = true
                                     deck.playButton.text = "PLAY"
@@ -1049,14 +1050,14 @@ class MainActivity : Activity() {
                             },
                             onFinished = {
                                 runOnUiThread {
-                                    if (deck.analysisToken == loadToken) {
+                                    if (deck.loadToken == loadToken) {
                                         deck.status.text = "TRACK DECODED • BUFFER DRAINING"
                                     }
                                 }
                             },
                             onError = { message ->
                                 runOnUiThread {
-                                    if (deck.analysisToken != loadToken) return@runOnUiThread
+                                    if (deck.loadToken != loadToken) return@runOnUiThread
                                     deck.loaded = false
                                     deck.playButton.text = "LOAD"
                                     deck.status.text = "AUDIO DECODE ERROR"
@@ -1076,7 +1077,7 @@ class MainActivity : Activity() {
                 }
             } catch (error: Exception) {
                 runOnUiThread {
-                    if (deck.analysisToken == loadToken) {
+                    if (deck.loadToken == loadToken) {
                         deck.playButton.text = "LOAD"
                         deck.status.text = "MEDIA LOAD FAILED"
                         toast(error.message ?: "Could not open the selected media.")
