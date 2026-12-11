@@ -5,6 +5,7 @@
 #include <array>
 #include <atomic>
 #include <cstdint>
+#include <cmath>
 #include <memory>
 #include <vector>
 
@@ -24,8 +25,11 @@ public:
         auto* out = static_cast<float*>(audioData);
         const int32_t channels = outputChannels_.load(std::memory_order_relaxed);
         const float crossfade = crossfader_.load(std::memory_order_relaxed);
-        const float gain0 = gains_[0].load(std::memory_order_relaxed) * (1.0f - crossfade);
-        const float gain1 = gains_[1].load(std::memory_order_relaxed) * crossfade;
+        // Equal-power law keeps perceived loudness steadier through the centre.
+        // Endpoints remain exact: 0 = song only, 1 = beat only.
+        constexpr float kHalfPi = 1.57079632679489661923f;
+        const float gain0 = gains_[0].load(std::memory_order_relaxed) * std::cos(crossfade * kHalfPi);
+        const float gain1 = gains_[1].load(std::memory_order_relaxed) * std::sin(crossfade * kHalfPi);
         const bool play0 = playing_[0].load(std::memory_order_relaxed);
         const bool play1 = playing_[1].load(std::memory_order_relaxed);
         std::uint64_t p0 = positions_[0].load(std::memory_order_relaxed);
