@@ -1,5 +1,7 @@
 # Roadmap
 
+The remaining product work is grouped into seven parallel completion workstreams with measurable acceptance criteria: [Completion plan](COMPLETION_PLAN.md). Do not mark a workstream complete based on documentation or CI alone; require its stated code, tests, and device validation.
+
 - [x] Isolated project scaffold and architecture notes.
 - [x] Baseline cloud audio-analysis API (BPM and beat-grid candidates).
 - [x] Conservative beat-grid alignment proposal and stretch guard.
