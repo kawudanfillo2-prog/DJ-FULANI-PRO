@@ -564,8 +564,8 @@ class StemSeparationActivity : Activity() {
         private const val MODEL_SHA256 =
             "d2a1745f0744725f1b8ca5bf469b67c651ea5ed1b52998cab033b2158609d411"
         private val CONTENT_RANGE_REGEX =
-            Regex("""bytes\\s+(\\d+)-(\\d+)/(\\d+)""", RegexOption.IGNORE_CASE)
+            Regex("""bytes\s+(\d+)-(\d+)/(\d+)""", RegexOption.IGNORE_CASE)
         private val UNSATISFIED_RANGE_REGEX =
-            Regex("""bytes\\s+\\*/(\\d+)""", RegexOption.IGNORE_CASE)
+            Regex("""bytes\s+\*/(\d+)""", RegexOption.IGNORE_CASE)
     }
 }
