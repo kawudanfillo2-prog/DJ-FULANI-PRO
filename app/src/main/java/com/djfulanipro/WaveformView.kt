@@ -7,14 +7,14 @@ import android.graphics.Color
 import android.view.View
 import kotlin.math.max
 
-internal class WaveformView(context: Context) : View(context) {
+internal class WaveformView(context: Context, accent: Int = Color.rgb(34, 190, 255)) : View(context) {
     private val barsPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.rgb(34, 190, 255)
+        color = accent
         strokeWidth = 2.2f
         strokeCap = Paint.Cap.ROUND
     }
     private val centerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.rgb(75, 85, 100)
+        color = Color.argb(105, accent.red(), accent.green(), accent.blue())
         strokeWidth = 1f
     }
     private val playheadPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
