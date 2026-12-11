@@ -1,6 +1,8 @@
 from pathlib import Path
 from tempfile import NamedTemporaryFile
-from fastapi import FastAPI, File, HTTPException, UploadFile
+import hmac
+import os
+from fastapi import Depends, FastAPI, File, Header, HTTPException, UploadFile
 from .audio_analysis import analyze_audio
 from .alignment import propose_alignment
 
@@ -11,7 +13,17 @@ UPLOAD_CHUNK_BYTES = 1024 * 1024
 
 @app.get("/health")
 def health():
-    return {"status": "ready", "message": "Baseline analysis API is available."}
+    return {"status": "ready", "message": "Baseline analysis API is available.", "api_key_required": bool(os.getenv("DJ_FULANI_API_KEY"))}
+
+
+def require_api_key(authorization: str | None = Header(default=None)):
+    """Require a deployment-provided bearer key; unset means local development mode."""
+    expected = os.getenv("DJ_FULANI_API_KEY", "")
+    if not expected:
+        return
+    scheme, _, token = (authorization or "").partition(" ")
+    if scheme.lower() != "bearer" or not token or not hmac.compare_digest(token, expected):
+        raise HTTPException(status_code=401, detail="A valid Bearer API key is required.", headers={"WWW-Authenticate": "Bearer"})
 
 
 async def save_upload(upload: UploadFile) -> Path:
@@ -42,7 +54,7 @@ async def save_upload(upload: UploadFile) -> Path:
 
 
 @app.post("/v1/analyze/track")
-async def analyze_track(file: UploadFile = File(...)):
+async def analyze_track(file: UploadFile = File(...), _auth: None = Depends(require_api_key)):
     path = await save_upload(file)
     try:
         return {"status": "success", "analysis": analyze_audio(path).to_dict()}
@@ -53,7 +65,8 @@ async def analyze_track(file: UploadFile = File(...)):
 
 
 @app.post("/v1/analyze/song-beat")
-async def analyze_song_beat(song: UploadFile = File(...), beat: UploadFile = File(...)):
+async def analyze_song_beat(song: UploadFile = File(...), beat: UploadFile = File(...),
+                            _auth: None = Depends(require_api_key)):
     song_path, beat_path = None, None
     try:
         song_path = await save_upload(song)
