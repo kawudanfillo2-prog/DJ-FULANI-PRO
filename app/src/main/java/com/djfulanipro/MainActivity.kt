@@ -50,6 +50,7 @@ import androidx.media3.common.PlaybackException
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
+import androidx.documentfile.provider.DocumentFile
 import kotlin.math.cos
 import kotlin.math.floor
 import kotlin.math.sin
