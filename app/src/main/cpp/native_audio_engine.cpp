@@ -88,12 +88,13 @@ public:
    x.clearing.store(false,std::memory_order_release);
    return;
   }
+  // Never mutate callback-owned phase/filter/delay state from this thread.
+  // If the callback is delayed, keep the deck gated until it acknowledges the
+  // clear request; applyClear() releases the gate on the audio thread.
   for(int i=0;i<80;i++){
    if(x.clearAck.load(std::memory_order_acquire)==req)return;
    std::this_thread::sleep_for(std::chrono::milliseconds(1));
   }
-  applyClear(x,req);
-  x.clearing.store(false,std::memory_order_release);
  }
  void info(int d,int rate,int64_t duration,int64_t start){
   if(!valid(d))return;
@@ -221,6 +222,7 @@ private:
   x.read.store(x.write.load());x.phase=0;x.sourceProgressQ16.store(0);
   x.lowL=x.lowR=x.midL=x.midR=0;x.delay.fill(0);x.delayPos=0;
   x.clearAck.store(req,std::memory_order_release);
+  x.clearing.store(false,std::memory_order_release);
  }
  std::array<Deck,N>decks_{};std::shared_ptr<oboe::AudioStream>stream_;
  std::atomic<float>master_{.9f},cross_{.5f};
