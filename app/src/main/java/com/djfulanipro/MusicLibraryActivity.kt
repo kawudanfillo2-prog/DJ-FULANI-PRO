@@ -147,7 +147,7 @@ class MusicLibraryActivity : Activity() {
         searchBox = EditText(this).apply {
             hint = "Search songs, artists, albums…"
             textSize = 14f
-            singleLine = true
+            setSingleLine(true)
             setTextColor(Color.WHITE)
             setHintTextColor(muted)
             setPadding(dp(12), 0, dp(12), 0)
