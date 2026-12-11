@@ -34,6 +34,7 @@ class MainActivity : ComponentActivity() {
     @Composable
     private fun DjFulaniScreen() {
         var apiUrl by remember { mutableStateOf("https://your-api-host.example") }
+        var apiKey by remember { mutableStateOf("") }
         var songUri by remember { mutableStateOf<Uri?>(null) }
         var beatUri by remember { mutableStateOf<Uri?>(null) }
         var songName by remember { mutableStateOf("No song selected") }
@@ -98,6 +99,8 @@ class MainActivity : ComponentActivity() {
             Text("ONLINE AI ANALYSIS • LOCAL TWO-DECK AUDIO", style = MaterialTheme.typography.labelMedium)
             OutlinedTextField(value = apiUrl, onValueChange = { apiUrl = it.trim() },
                 label = { Text("Secure AI server URL (HTTPS)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+            OutlinedTextField(value = apiKey, onValueChange = { apiKey = it },
+                label = { Text("AI server API key (if required)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
             DeckCard("SONG DECK", songName, SongCyan, "Choose Song") { songPicker.launch(arrayOf("audio/*")) }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(onClick = { loadIntoDeck(songUri, NativeAudioEngine.SONG_DECK, "Song") },
@@ -166,7 +169,7 @@ class MainActivity : ComponentActivity() {
                         busy = true; isError = false
                         responseText = "Uploading tracks securely for AI analysis…"
                         try {
-                            val result = withContext(Dispatchers.IO) { uploadPair(apiUrl.trimEnd('/'), s, b) }
+                            val result = withContext(Dispatchers.IO) { uploadPair(apiUrl.trimEnd('/'), apiKey.trim(), s, b) }
                             responseText = JSONObject(result).toString(2)
                         } catch (e: Exception) {
                             isError = true; responseText = "Analysis failed: " + (e.message ?: "Network or server error")
@@ -209,12 +212,13 @@ class MainActivity : ComponentActivity() {
         } ?: "Selected audio"
     }
 
-    private fun uploadPair(baseUrl: String, song: Uri, beat: Uri): String {
+    private fun uploadPair(baseUrl: String, apiKey: String, song: Uri, beat: Uri): String {
         val boundary = "DJFulaniBoundary" + System.nanoTime()
         val connection = (java.net.URL("$baseUrl/v1/analyze/song-beat").openConnection() as java.net.HttpURLConnection).apply {
             requestMethod = "POST"; connectTimeout = 20_000; readTimeout = 180_000; doOutput = true
             setRequestProperty("Content-Type", "multipart/form-data; boundary=$boundary")
             setRequestProperty("Accept", "application/json")
+            if (apiKey.isNotBlank()) setRequestProperty("Authorization", "Bearer $apiKey")
         }
         try {
             connection.outputStream.use { output ->
