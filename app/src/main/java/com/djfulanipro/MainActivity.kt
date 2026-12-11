@@ -623,33 +623,16 @@ class MainActivity : Activity() {
             setPadding(dp(5), dp(4), dp(5), dp(4))
             setBackgroundColor(Color.rgb(22, 28, 39))
         }
-        val title = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER
-        }
-        title.addView(button("1") { showPage("CLASSIC") })
-        title.addView(label("MIX", 13f, Color.rgb(48, 160, 255)).apply {
-            gravity = Gravity.CENTER
-        }, LinearLayout.LayoutParams(0, dp(34), 1f))
-        title.addView(button("2") { showPage("CLASSIC") })
-        panel.addView(title)
-
+        panel.addView(label("QUICK DECK CONTROL", 9f, Color.rgb(48, 160, 255)))
         val controls = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
         }
-        controls.addView(button("MASTER A") { setMasterDeck(0) },
-            LinearLayout.LayoutParams(0, dp(38), 1f))
-        controls.addView(button("BPM A") { editBpm(0) },
-            LinearLayout.LayoutParams(0, dp(38), 1f))
-        controls.addView(button("PLAY A") { toggleDeck(0) },
-            LinearLayout.LayoutParams(0, dp(38), 1f))
-        controls.addView(button("SYNC B") { syncDeck(1) },
-            LinearLayout.LayoutParams(0, dp(38), 1f))
-        controls.addView(button("BPM B") { editBpm(1) },
-            LinearLayout.LayoutParams(0, dp(38), 1f))
-        controls.addView(button("PLAY B") { toggleDeck(1) },
-            LinearLayout.LayoutParams(0, dp(38), 1f))
+        controls.addView(button("LOAD A") { openDeckPicker(0) }, LinearLayout.LayoutParams(0, dp(38), 1f))
+        controls.addView(button("PLAY A") { toggleDeck(0) }, LinearLayout.LayoutParams(0, dp(38), 1f))
+        controls.addView(button("SYNC B") { syncDeck(1) }, LinearLayout.LayoutParams(0, dp(38), 1f))
+        controls.addView(button("PLAY B") { toggleDeck(1) }, LinearLayout.LayoutParams(0, dp(38), 1f))
+        controls.addView(button("LOAD B") { openDeckPicker(1) }, LinearLayout.LayoutParams(0, dp(38), 1f))
         panel.addView(controls)
         return panel
     }
@@ -765,7 +748,12 @@ class MainActivity : Activity() {
             LinearLayout.LayoutParams(0, dp(33), 1.3f))
         secondRow.addView(button("LOOP OFF") { deckLoopOff(index) },
             LinearLayout.LayoutParams(0, dp(33), 1f))
-        panel.addView(secondRow)
+        val advanced = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            visibility = View.GONE
+            setPadding(0, dp(3), 0, 0)
+        }
+        advanced.addView(secondRow)
 
         val hotCueRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -776,7 +764,7 @@ class MainActivity : Activity() {
                 useHotCue(index, cue)
             }, LinearLayout.LayoutParams(0, dp(31), 1f))
         }
-        panel.addView(hotCueRow)
+        advanced.addView(hotCueRow)
 
         val volumeRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -785,10 +773,7 @@ class MainActivity : Activity() {
         volumeRow.addView(label("VOL", 8f, Color.LTGRAY))
         val volume = SeekBar(this).apply { max = 100; progress = 82 }
         volumeRow.addView(volume, LinearLayout.LayoutParams(0, dp(22), 1f))
-        volumeRow.addView(button("LOAD AUDIO / VIDEO") {
-            openDeckPicker(index)
-        })
-        panel.addView(volumeRow)
+        advanced.addView(volumeRow)
 
         val pitchRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -797,7 +782,7 @@ class MainActivity : Activity() {
         pitchRow.addView(label("PITCH", 8f, Color.LTGRAY))
         val pitch = SeekBar(this).apply { max = 200; progress = 100 }
         pitchRow.addView(pitch, LinearLayout.LayoutParams(0, dp(22), 1f))
-        panel.addView(pitchRow)
+        advanced.addView(pitchRow)
 
         val eqRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -809,7 +794,7 @@ class MainActivity : Activity() {
         eqRow.addView(eqLow, LinearLayout.LayoutParams(0, dp(40), 1f))
         eqRow.addView(eqMid, LinearLayout.LayoutParams(0, dp(40), 1f))
         eqRow.addView(eqHigh, LinearLayout.LayoutParams(0, dp(40), 1f))
-        panel.addView(eqRow)
+        advanced.addView(eqRow)
 
         val fxRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -819,7 +804,17 @@ class MainActivity : Activity() {
             LinearLayout.LayoutParams(0, dp(31), 1f))
         fxRow.addView(button("BASS BOOST") { toggleBassBoost(index) },
             LinearLayout.LayoutParams(0, dp(31), 1.3f))
-        panel.addView(fxRow)
+        advanced.addView(fxRow)
+
+        panel.addView(button("LOAD TRACK / VIDEO") { openDeckPicker(index) })
+        lateinit var advancedToggle: Button
+        advancedToggle = button("MORE CONTROLS  ▾") {
+            val show = advanced.visibility != View.VISIBLE
+            advanced.visibility = if (show) View.VISIBLE else View.GONE
+            advancedToggle.text = if (show) "LESS CONTROLS  ▴" else "MORE CONTROLS  ▾"
+        }
+        panel.addView(advancedToggle)
+        panel.addView(advanced)
 
         val deck = DeckUi(
             player = player,
