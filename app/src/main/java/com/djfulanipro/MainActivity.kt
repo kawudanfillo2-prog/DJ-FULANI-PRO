@@ -83,6 +83,8 @@ class MainActivity : Activity() {
         var dragging: Boolean = false,
         var gain: Float = 0.82f,
         var bpm: Float = 0f,
+        var beatTimesMs: LongArray = longArrayOf(),
+        var downbeatTimesMs: LongArray = longArrayOf(),
         var pitchPercent: Float = 0f,
         var beatZeroMs: Long = 0L,
         var cueMs: Long = 0L,
@@ -1471,6 +1473,8 @@ class MainActivity : Activity() {
         deck.syncEnabled = false
         deck.syncCorrection = 1f
         deck.bpm = 0f
+        deck.beatTimesMs = longArrayOf()
+        deck.downbeatTimesMs = longArrayOf()
         deck.beatZeroMs = 0L
         deck.cueMs = 0L
         deck.hotCues = LongArray(4) { -1L }
@@ -1572,7 +1576,8 @@ class MainActivity : Activity() {
         val token = ++deck.analysisToken
         deck.status.text = "ANALYZING TEMPO…"
         Thread {
-            val result = BpmAnalyzer.analyze(this, uri)
+            val result = try { BeatThisBpmAnalyzer.analyze(this, uri) } catch (_: Throwable) { null }
+                ?: BpmAnalyzer.analyze(this, uri)
             runOnUiThread {
                 if (isFinishing || index !in decks.indices || decks[index].analysisToken != token) return@runOnUiThread
                 val current = decks[index]
@@ -1582,15 +1587,17 @@ class MainActivity : Activity() {
                 } else {
                     current.bpm = result.bpm
                     current.beatZeroMs = result.beatZeroMs
+                    current.beatTimesMs = result.beatTimesMs
+                    current.downbeatTimesMs = result.downbeatTimesMs
                     current.bpmButton.text = "BPM %.1f".format(result.bpm)
                     current.waveformData = result.waveform.copyOf()
                     current.waveform.setWaveform(result.waveform)
                     dualWaveformView?.setDeckData(index, result.waveform,
                         currentPositionMs(index).toFloat() / current.durationMs.coerceAtLeast(1L),
                         current.title.text.toString())
-                    current.status.text = "AUTO BPM %.1f • BEAT GRID ESTIMATE".format(result.bpm)
+                    current.status.text = "%.1f BPM • %s • BEAT GRID READY".format(result.bpm, result.detector)
                     applyAllDeckSpeeds()
-                    toast("Detected %.1f BPM on Deck %s".format(result.bpm, 'A' + index))
+                    toast("Detected %.1f BPM on Deck %s • %d beats".format(result.bpm, 'A' + index, result.beatTimesMs.size))
                 }
             }
         }.start()
@@ -1966,6 +1973,7 @@ class MainActivity : Activity() {
         mixRecorder = null
         samplerPads.forEach { try { it.player?.release() } catch (_: Exception) { } }
         try { NativeAudioBridge.nativeStopEngine() } catch (_: Exception) { }
+        try { BeatThisBpmAnalyzer.close() } catch (_: Exception) { }
         super.onDestroy()
     }
 
