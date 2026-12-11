@@ -50,7 +50,6 @@ import androidx.media3.common.PlaybackException
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
-import androidx.documentfile.provider.DocumentFile
 import kotlin.math.cos
 import kotlin.math.floor
 import kotlin.math.sin
@@ -115,7 +114,6 @@ class MainActivity : Activity() {
     private var masterGain = 0.9f
     private var crossfader = 0.5f
     private var pendingDeck = -1
-    private val browserPrefs by lazy { getSharedPreferences("dj_fulani_browser", MODE_PRIVATE) }
     private var mixRecorder: MixRecorder? = null
     private val deckViews = ArrayList<View>(4)
     private var pageHost: LinearLayout? = null
@@ -1269,98 +1267,11 @@ class MainActivity : Activity() {
         }
 
     private fun openDeckPicker(deckIndex: Int) {
-        pendingDeck = deckIndex
-        val savedRoot = browserPrefs.getString(KEY_BROWSER_ROOT, null)
-        if (savedRoot.isNullOrBlank()) {
-            requestBrowserFolderAccess()
-            return
+        pendingDeck = deckIndex.coerceIn(0, 1)
+        val intent = Intent(this, MusicLibraryActivity::class.java).apply {
+            putExtra(MusicLibraryActivity.EXTRA_DECK, pendingDeck)
         }
-        val root = DocumentFile.fromTreeUri(this, Uri.parse(savedRoot))
-        if (root == null || !root.canRead()) {
-            browserPrefs.edit().remove(KEY_BROWSER_ROOT).apply()
-            requestBrowserFolderAccess()
-            return
-        }
-        showInAppFolder(root, root, emptyList())
-    }
-
-    private fun requestBrowserFolderAccess() {
-        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).apply {
-            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or
-                Intent.FLAG_GRANT_WRITE_URI_PERMISSION or
-                Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
-        }
-        startActivityForResult(intent, REQUEST_BROWSER_TREE)
-    }
-
-    private fun showInAppFolder(
-        root: DocumentFile,
-        current: DocumentFile,
-        parents: List<DocumentFile>
-    ) {
-        val folders = ArrayList<DocumentFile>()
-        val mediaFiles = ArrayList<DocumentFile>()
-        try {
-            current.listFiles().forEach { item ->
-                if (item.isDirectory && item.canRead()) folders.add(item)
-                else if (item.isFile && item.canRead() && isPlayableMedia(item)) mediaFiles.add(item)
-            }
-        } catch (_: SecurityException) {
-            toast("This folder cannot be read. Choose another folder.")
-            return
-        }
-        folders.sortBy { it.name.orEmpty().lowercase() }
-        mediaFiles.sortBy { it.name.orEmpty().lowercase() }
-        val labels = ArrayList<String>()
-        if (current.uri != root.uri) labels.add("⬆  ..  BACK TO PREVIOUS FOLDER")
-        folders.forEach { labels.add("📁  " + (it.name ?: "Folder") + "/") }
-        mediaFiles.forEach { file ->
-            val size = if (file.length() > 0L) " • " + (file.length() / 1024) + " KB" else ""
-            labels.add("♫  " + (file.name ?: "Audio file") + size)
-        }
-        if (labels.isEmpty()) labels.add("This folder has no audio/video files or subfolders.")
-        val folderTitle = current.name ?: "Selected music folder"
-        AlertDialog.Builder(this)
-            .setTitle("DJ FULANI PRO • DECK " + ('A' + pendingDeck) + "\n" + folderTitle)
-            .setItems(labels.toTypedArray()) { _, selected ->
-                if (labels.size == 1 && labels[0].startsWith("This folder")) return@setItems
-                var offset = 0
-                if (current.uri != root.uri) {
-                    if (selected == 0) {
-                        val parent = parents.lastOrNull() ?: root
-                        showInAppFolder(root, parent, parents.dropLast(1))
-                        return@setItems
-                    }
-                    offset = 1
-                }
-                val relative = selected - offset
-                when {
-                    relative in folders.indices -> {
-                        val next = folders[relative]
-                        showInAppFolder(root, next, parents + current)
-                    }
-                    relative - folders.size in mediaFiles.indices -> {
-                        val file = mediaFiles[relative - folders.size]
-                        loadTrack(pendingDeck, file.uri)
-                        toast("Loading " + (file.name ?: "track") + " into Deck " + ('A' + pendingDeck) + ".")
-                    }
-                }
-            }
-            .setNeutralButton("CHANGE ROOT FOLDER") { _, _ -> requestBrowserFolderAccess() }
-            .setNegativeButton("CANCEL", null)
-            .show()
-    }
-
-    private fun isPlayableMedia(file: DocumentFile): Boolean {
-        val mime = file.type.orEmpty()
-        if (mime.startsWith("audio/") || mime.startsWith("video/")) return true
-        val name = file.name.orEmpty().lowercase()
-        return name.endsWith(".mp3") || name.endsWith(".wav") ||
-            name.endsWith(".flac") || name.endsWith(".m4a") ||
-            name.endsWith(".aac") || name.endsWith(".ogg") ||
-            name.endsWith(".opus") || name.endsWith(".mp4") ||
-            name.endsWith(".mkv") || name.endsWith(".webm") ||
-            name.endsWith(".3gp")
+        startActivityForResult(intent, REQUEST_LIBRARY_PICK)
     }
 
     private fun openSamplerPicker(padIndex: Int) {
@@ -1376,18 +1287,12 @@ class MainActivity : Activity() {
     @Deprecated("Uses the platform document picker for broad Android compatibility")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
-        if (requestCode == REQUEST_BROWSER_TREE) {
+        if (requestCode == REQUEST_LIBRARY_PICK) {
             if (resultCode != RESULT_OK) return
-            val treeUri = data?.data ?: return
-            val flags = data.flags and (Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
-            try {
-                contentResolver.takePersistableUriPermission(treeUri, flags)
-                browserPrefs.edit().putString(KEY_BROWSER_ROOT, treeUri.toString()).apply()
-                val root = DocumentFile.fromTreeUri(this, treeUri)
-                if (root != null) showInAppFolder(root, root, emptyList())
-                else toast("Could not open the selected folder.")
-            } catch (_: Exception) {
-                toast("Folder permission could not be saved. Please choose the folder again.")
+            val selectedUri = data?.data ?: return
+            if (pendingDeck in 0..1) {
+                loadTrack(pendingDeck, selectedUri)
+                toast("Library track loaded into Deck ${'A' + pendingDeck}.")
             }
             return
         }
@@ -1998,7 +1903,6 @@ class MainActivity : Activity() {
         private const val REQUEST_DECK_MEDIA = 4102
         private const val REQUEST_SAMPLER_BASE = 4200
         private const val REQUEST_RECORD_OUTPUT = 4300
-        private const val REQUEST_BROWSER_TREE = 4400
-        private const val KEY_BROWSER_ROOT = "music_root_tree_uri"
+        private const val REQUEST_LIBRARY_PICK = 4400
     }
 }
