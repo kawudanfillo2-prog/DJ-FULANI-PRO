@@ -48,9 +48,12 @@ internal object BeatThisBpmAnalyzer {
         val beats = learned.beats.map { (it.seconds * 1000.0).toLong().coerceAtLeast(0L) }
             .distinct().sorted().toLongArray()
         if (beats.size < 8) return null
-        val intervals = beats.zipWithNext { a, b -> (b - a).toDouble() / 1000.0 }
-            .filter { it in 0.25..1.5 }
-            .sorted()
+        val intervals = ArrayList<Double>()
+        for (i in 0 until beats.lastIndex) {
+            val interval = (beats[i + 1] - beats[i]).toDouble() / 1000.0
+            if (interval in 0.25..1.5) intervals.add(interval)
+        }
+        intervals.sort()
         if (intervals.size < 5) return null
         val medianInterval = intervals[intervals.size / 2]
         val bpm = (60.0 / medianInterval).toFloat()
