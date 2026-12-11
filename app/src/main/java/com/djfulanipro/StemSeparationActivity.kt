@@ -123,10 +123,8 @@ class StemSeparationActivity : Activity() {
     }
 
     private fun pickAudio() {
-        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
-            addCategory(Intent.CATEGORY_OPENABLE)
-            type = "audio/*"
-            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
+        val intent = Intent(this, MusicLibraryActivity::class.java).apply {
+            putExtra(MusicLibraryActivity.EXTRA_DECK, 0)
         }
         startActivityForResult(intent, REQUEST_STEM_AUDIO)
     }
