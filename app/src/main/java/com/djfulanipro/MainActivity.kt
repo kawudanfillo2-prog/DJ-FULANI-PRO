@@ -21,6 +21,7 @@ import android.provider.OpenableColumns
 import android.text.InputType
 import android.view.Gravity
 import android.view.View
+import android.view.ViewGroup
 import android.widget.Button
 import android.widget.EditText
 import android.widget.ImageView
@@ -263,6 +264,21 @@ class MainActivity : Activity() {
             .show()
     }
 
+    private fun addDeckToRow(row: LinearLayout, index: Int) {
+        val deckView = deckViews[index]
+        (deckView.parent as? ViewGroup)?.removeView(deckView)
+        row.addView(
+            deckView,
+            LinearLayout.LayoutParams(
+                0,
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                1f
+            ).apply {
+                setMargins(dp(2), dp(3), dp(2), dp(3))
+            }
+        )
+    }
+
     private fun showPage(page: String) {
         activePage = page
         val host = pageHost ?: return
@@ -271,12 +287,7 @@ class MainActivity : Activity() {
             "CLASSIC" -> {
                 host.addView(label("CLASSIC • TWO-DECK PERFORMANCE", 11f, Color.rgb(42, 194, 255)))
                 val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-                for (index in 0..1) {
-                    row.addView(deckViews[index], LinearLayout.LayoutParams(0,
-                        LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
-                        setMargins(dp(2), dp(3), dp(2), dp(3))
-                    })
-                }
+                for (index in 0..1) addDeckToRow(row, index)
                 host.addView(row)
             }
             "4 DECK" -> {
@@ -285,10 +296,7 @@ class MainActivity : Activity() {
                     val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
                     for (column in 0..1) {
                         val index = rowIndex * 2 + column
-                        row.addView(deckViews[index], LinearLayout.LayoutParams(0,
-                            LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
-                            setMargins(dp(2), dp(3), dp(2), dp(3))
-                        })
+                        addDeckToRow(row, index)
                     }
                     host.addView(row)
                 }
@@ -297,12 +305,7 @@ class MainActivity : Activity() {
             "MIXER" -> {
                 host.addView(label("MIXER • EQ / FILTER / MASTER", 11f, Color.rgb(42, 194, 255)))
                 val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-                for (index in 0..1) {
-                    row.addView(deckViews[index], LinearLayout.LayoutParams(0,
-                        LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
-                        setMargins(dp(2), dp(3), dp(2), dp(3))
-                    })
-                }
+                for (index in 0..1) addDeckToRow(row, index)
                 host.addView(row)
             }
             "SAMPLER" -> host.addView(createSamplerSection())
