@@ -126,6 +126,7 @@ class MusicLibraryActivity : Activity() {
         titleView = text("Library", 19f, Color.WHITE, true)
         header.addView(titleView, LinearLayout.LayoutParams(0, dp(56), 1f))
         val deckButton = text("DECK ${'A' + deckIndex}  ▾", 11f, accent, true).apply {
+            tag = "deck-chip"
             gravity = Gravity.CENTER
             setPadding(dp(8), dp(7), dp(8), dp(7))
             background = rounded(Color.rgb(48, 39, 25), 18)
@@ -300,8 +301,7 @@ class MusicLibraryActivity : Activity() {
             MediaStore.Audio.Media.ALBUM_ID, MediaStore.Audio.Media.DURATION,
             MediaStore.Audio.Media.MIME_TYPE, MediaStore.Audio.Media.SIZE
         )
-        val selection = if (uri == MediaStore.Audio.Media.EXTERNAL_CONTENT_URI)
-            "${MediaStore.Audio.Media.IS_MUSIC} != 0" else null
+        val selection: String? = null
         try {
             contentResolver.query(uri, projection, selection, null, "${MediaStore.Audio.Media.TITLE} COLLATE NOCASE ASC")?.use { cursor ->
                 while (cursor.moveToNext()) {
@@ -474,6 +474,7 @@ class MusicLibraryActivity : Activity() {
     }
 
     private fun showArtists() {
+        titleView.text = "Artists"
         val items = audioTracks.groupBy { it.artist.ifBlank { "Unknown artist" } }
             .toList().sortedBy { it.first.lowercase() }
         items.forEach { (name, tracks) ->
@@ -484,6 +485,7 @@ class MusicLibraryActivity : Activity() {
     }
 
     private fun showAlbums() {
+        titleView.text = "Albums"
         val items = audioTracks.groupBy { it.albumId to it.album }
             .toList().sortedBy { it.first.second.lowercase() }
         items.forEach { (key, tracks) ->
@@ -496,6 +498,7 @@ class MusicLibraryActivity : Activity() {
     }
 
     private fun showGenres() {
+        titleView.text = "Genres"
         genres.forEach { genre ->
             addCategoryRow("🎸", genre.name, "Genre") {
                 val members = MediaStore.Audio.Genres.Members.getContentUri("external", genre.id)
