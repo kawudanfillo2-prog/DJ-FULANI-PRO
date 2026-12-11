@@ -220,6 +220,7 @@ class StemSeparationActivity : Activity() {
                     part.copyTo(modelFile, overwrite = true)
                     part.delete()
                 }
+                modelReady = true
                 runOnUiThread {
                     progress.progress = 100
                     status.text = "MODEL READY ✓ • OFFLINE • BUNDLED IN APK"
