@@ -173,12 +173,14 @@ class StemSeparationActivity : Activity() {
         beginWork()
         status.text = "Ana sauke Demucs model…"
         Thread {
+            val part = File(modelFile.parentFile, modelFile.name + ".part")
             try {
                 modelFile.parentFile?.mkdirs()
-                val part = File(modelFile.parentFile, modelFile.name + ".part")
                 val connection = (URL(MODEL_URL).openConnection() as HttpURLConnection).apply {
                     connectTimeout = 30_000
-                    readTimeout = 120_000
+                    readTimeout = 300_000
+                    setRequestProperty("Accept-Encoding", "identity")
+                    setRequestProperty("Accept", "application/octet-stream")
                     instanceFollowRedirects = true
                 }
                 activeConnection = connection
@@ -223,6 +225,7 @@ class StemSeparationActivity : Activity() {
                     endWork()
                 }
             } catch (e: Exception) {
+                part.delete()
                 runOnUiThread {
                     status.text = if (cancelled.get()) "An soke sauke model." else "Download bai yi nasara ba: ${e.message}"
                     endWork()
@@ -434,6 +437,6 @@ class StemSeparationActivity : Activity() {
         private const val MODEL_URL =
             "https://huggingface.co/adefossez/HTDemucs-6s/resolve/3c5ee475be622df764938de97e4281a7b07ffa58/5c90dfd2.safetensors"
         private const val MODEL_SHA256 =
-            "d2a1745f0744725f1b8ca5bf469b67c651ea5ed1b52998cab033b2158609d411"
+            "d2a1745f0744721f6b8ca5bf469b67c651ea5ed1b52998cab033b2158609d411"
     }
 }
