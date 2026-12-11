@@ -16,6 +16,16 @@ docker run --rm -p 8000:8000 dj-fulani-ai-api
 Check health at `http://localhost:8000/health` and API docs at `http://localhost:8000/docs`.
 For Android testing, deploy the container behind a managed HTTPS endpoint and enter that HTTPS base URL in the app. Do not use the phone's `localhost` address to reach a computer-hosted API.
 
+## API-key protection
+Set a long random bearer key in the server environment; never commit it or bake it into the APK:
+
+```bash
+export DJ_FULANI_API_KEY="replace-with-a-long-random-secret"
+docker run --rm -p 8000:8000 -e DJ_FULANI_API_KEY="$DJ_FULANI_API_KEY" dj-fulani-ai-api
+```
+
+Enter the same key in the Android app's **AI server API key** field. `/health` stays public and reports whether a key is configured. Both analysis endpoints require `Authorization: Bearer <key>` when configured. If unset, the API is in local-development mode without authentication; do not expose that mode publicly.
+
 ## Production requirements before public launch
 1. Put the API behind HTTPS and a reverse proxy with request timeouts and upload-size limits.
 2. Add user authentication, per-user rate limits, abuse monitoring and quotas before accepting public traffic.
