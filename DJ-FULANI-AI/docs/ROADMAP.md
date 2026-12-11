@@ -7,7 +7,8 @@
 - [x] Python unit tests and GitHub Actions test workflow.
 - [x] Initial C++20/Oboe dual-deck PCM mixer scaffold and Kotlin JNI wrapper.
 - [x] Android MediaExtractor/MediaCodec short-preview decode and per-deck load/play/stop controls.
-- [ ] Run CI successfully and add Android Gradle/NDK build validation.
+- [x] Native two-deck crossfader with continuous gain blending.
+- [x] Run CI successfully and add Android Gradle/NDK build validation (initial pipeline passed; subsequent crossfader change is being revalidated).
 - [ ] Replace short preview buffers with safe full-track PCM streaming/ring buffers.
 - [ ] Add safe deck-buffer swapping and robust resampling.
 - [ ] Add API authentication, cloud job queue, private storage and retention/deletion controls.
