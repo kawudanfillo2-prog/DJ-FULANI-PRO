@@ -54,6 +54,7 @@ class MusicLibraryActivity : Activity() {
     private var activeTab = "Library"
     private var songsMode = "AUDIO"
     private var detailTitle: String? = null
+    private var libraryCollection: String? = null
     private var detailTracks: List<Track> = emptyList()
     private var detailType = ""
     private var deckIndex = 0
