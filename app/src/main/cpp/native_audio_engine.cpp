@@ -89,7 +89,12 @@ public:
    return;
   }
   for(int i=0;i<80;i++){
-   if(x.clearAck.load(std::memory_order_acquire)==req)return;
+   if(x.clearAck.load(std::memory_order_acquire)==req){
+    // The callback has acknowledged the clear. Always reopen the producer
+    // gate before returning, otherwise all future PCM pushes are rejected.
+    x.clearing.store(false,std::memory_order_release);
+    return;
+   }
    std::this_thread::sleep_for(std::chrono::milliseconds(1));
   }
   applyClear(x,req);
