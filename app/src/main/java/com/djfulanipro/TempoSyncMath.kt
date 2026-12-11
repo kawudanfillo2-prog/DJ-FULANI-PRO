@@ -44,7 +44,7 @@ internal object TempoSyncMath {
 
     /**
      * Smooth phase correction. Positive wrapped error means the target deck
-     * is ahead of the master and should slow down; the trim is capped at 2%.
+     * is ahead of the master and should slow down; the trim is capped at 3%.
      */
     fun phaseCorrection(previous: Float, targetPhase: Double, masterPhase: Double): Float {
         if (!previous.isFinite() || !targetPhase.isFinite() || !masterPhase.isFinite()) {
@@ -53,7 +53,9 @@ internal object TempoSyncMath {
         var phaseError = targetPhase - masterPhase
         if (phaseError > 0.5) phaseError -= 1.0
         if (phaseError < -0.5) phaseError += 1.0
-        val desired = (1.0 - phaseError * 0.08).coerceIn(0.98, 1.02).toFloat()
-        return (previous * 0.85f + desired * 0.15f).coerceIn(0.98f, 1.02f)
+        // Give the controller enough bounded authority to recover from
+        // sustained timing error without forcing a disruptive seek.
+        val desired = (1.0 - phaseError * 0.18).coerceIn(0.97, 1.03).toFloat()
+        return (previous * 0.70f + desired * 0.30f).coerceIn(0.97f, 1.03f)
     }
 }
