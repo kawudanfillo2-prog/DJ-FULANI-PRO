@@ -441,9 +441,9 @@ class MusicLibraryActivity : Activity() {
         categories.forEach { (name, icon, count) ->
             addCategoryRow(icon, name, "$count items") {
                 when (name) {
-                    "Artists" -> showArtists()
-                    "Albums" -> showAlbums()
-                    "Genres" -> showGenres()
+                    "Artists" -> { libraryCollection = "ARTISTS"; render() }
+                    "Albums" -> { libraryCollection = "ALBUMS"; render() }
+                    "Genres" -> { libraryCollection = "GENRES"; render() }
                     "Videos" -> {
                         activeTab = "Songs"; songsMode = "VIDEO"; render()
                     }
