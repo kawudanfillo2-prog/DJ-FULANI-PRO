@@ -1370,13 +1370,11 @@ class MainActivity : Activity() {
             val targetRaw = (currentPositionMs(index) - deck.beatZeroMs) / targetBeatMs
             val targetPhase = targetRaw - floor(targetRaw)
 
-            // Positive error means the target is ahead, so it must slow down.
-            var phaseError = targetPhase - masterPhase
-            if (phaseError > 0.5) phaseError -= 1.0
-            if (phaseError < -0.5) phaseError += 1.0
-            val desired = (1.0 - phaseError * 0.08).coerceIn(0.98, 1.02).toFloat()
+            // Positive wrapped error means the target is ahead and must slow down.
             val previous = deck.syncCorrection
-            deck.syncCorrection = previous * 0.85f + desired * 0.15f
+            deck.syncCorrection = TempoSyncMath.phaseCorrection(
+                previous, targetPhase, masterPhase
+            )
             if (kotlin.math.abs(deck.syncCorrection - previous) >= 0.0005f) applyDeckSpeed(index)
         }
     }
