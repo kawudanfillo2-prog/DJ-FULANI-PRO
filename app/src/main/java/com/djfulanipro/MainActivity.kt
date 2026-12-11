@@ -294,7 +294,7 @@ class MainActivity : Activity() {
     private fun createVirtualMixerPanel(): View {
         val panel = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER
-            setPadding(dp(4), dp(5), dp(4), dp(5))
+            setPadding(dp(3), dp(2), dp(3), dp(2))
             background = GradientDrawable().apply {
                 setColor(Color.rgb(14, 21, 33)); cornerRadius = dp(10).toFloat()
                 setStroke(dp(1), Color.rgb(45, 62, 84))
@@ -302,13 +302,13 @@ class MainActivity : Activity() {
         }
         panel.addView(label("MIXER", 11f, Color.rgb(180, 199, 221)).apply {
             gravity = Gravity.CENTER; typeface = Typeface.DEFAULT_BOLD
-        }, LinearLayout.LayoutParams(-1, dp(24)))
+        }, LinearLayout.LayoutParams(-1, dp(20)))
         val deckSelect = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER
         }
         mixerDeckAButton = consoleButton("A", BLUE) { selectMixerDeck(0) }
         mixerDeckBButton = consoleButton("B", RED) { selectMixerDeck(1) }
-        deckSelect.addView(mixerDeckAButton, LinearLayout.LayoutParams(0, dp(38), 1f))
+        deckSelect.addView(mixerDeckAButton, LinearLayout.LayoutParams(0, dp(32), 1f))
         deckSelect.addView(consoleButton("🎧", Color.rgb(88, 112, 145)) {
             returnToCue(activeEqDeck)
         }, LinearLayout.LayoutParams(0, dp(38), 1f))
@@ -317,7 +317,7 @@ class MainActivity : Activity() {
         mixerEqHost = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER
         }
-        panel.addView(mixerEqHost, LinearLayout.LayoutParams(-1, dp(95)))
+        panel.addView(mixerEqHost, LinearLayout.LayoutParams(-1, dp(70)))
         refreshMixerEqControls()
 
         val faderRow = LinearLayout(this).apply {
@@ -329,20 +329,20 @@ class MainActivity : Activity() {
         faderRow.addView(createChannelFader(1, RED), LinearLayout.LayoutParams(0, -1, 1f))
         panel.addView(faderRow, LinearLayout.LayoutParams(-1, 0, 1f))
 
-        panel.addView(label("MASTER", 8f, Color.rgb(170, 188, 210)).apply { gravity = Gravity.CENTER })
+        panel.addView(label("MASTER", 7f, Color.rgb(170, 188, 210)).apply { gravity = Gravity.CENTER })
         val masterSeek = SeekBar(this).apply { max = 100; progress = 90; setPadding(dp(2), 0, dp(2), 0) }
         setConsoleSeekColors(masterSeek, Color.rgb(56, 190, 220))
         masterSeek.setOnSeekBarChangeListener(simpleSeek {
             masterGain = it / 100f; applyDeckVolumes()
         })
-        panel.addView(masterSeek, LinearLayout.LayoutParams(-1, dp(25)))
-        panel.addView(label("CROSSFADER", 8f, Color.rgb(52, 198, 255)).apply { gravity = Gravity.CENTER })
+        panel.addView(masterSeek, LinearLayout.LayoutParams(-1, dp(20)))
+        panel.addView(label("CROSSFADER", 7f, Color.rgb(52, 198, 255)).apply { gravity = Gravity.CENTER })
         val crossSeek = SeekBar(this).apply { max = 100; progress = 50; setPadding(dp(2), 0, dp(2), 0) }
         setConsoleSeekColors(crossSeek, Color.rgb(50, 190, 245))
         crossSeek.setOnSeekBarChangeListener(simpleSeek {
             crossfader = it / 100f; applyDeckVolumes()
         })
-        panel.addView(crossSeek, LinearLayout.LayoutParams(-1, dp(30)))
+        panel.addView(crossSeek, LinearLayout.LayoutParams(-1, dp(22)))
         return panel
     }
 
