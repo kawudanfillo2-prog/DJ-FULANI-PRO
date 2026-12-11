@@ -230,7 +230,7 @@ class MainActivity : Activity() {
             orientation = LinearLayout.HORIZONTAL
             setPadding(0, dp(4), 0, dp(4))
         }
-        listOf("WORKSPACE", "CLASSIC", "4 DECK", "WAVEFORM", "MIXER", "SAMPLER", "CUE", "SETTINGS").forEach { page ->
+        listOf("WORKSPACE", "CLASSIC", "4 DECK", "WAVEFORM", "SAMPLER", "CUE", "SETTINGS").forEach { page ->
             tabs.addView(button(page) { showPage(page) },
                 LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, dp(38))
                     .apply { setMargins(dp(2), 0, dp(2), 0) })
