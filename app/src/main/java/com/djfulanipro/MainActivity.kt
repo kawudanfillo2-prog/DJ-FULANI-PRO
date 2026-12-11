@@ -1294,9 +1294,9 @@ class MainActivity : Activity() {
             toast("Load both tracks and detect BPM on both decks first.")
             return
         }
-        val masterEffectiveBpm = master.bpm * (1f + master.pitchPercent / 100f)
-        val targetSpeed = masterEffectiveBpm / target.bpm
-        if (targetSpeed !in 0.5f..2.0f) {
+        val targetSpeed = TempoSyncMath.speedRatio(
+            master.bpm, master.pitchPercent, target.bpm
+        ) ?: run {
             toast("The BPM difference is too large for safe sync. Adjust pitch or BPM.")
             return
         }
@@ -1305,20 +1305,21 @@ class MainActivity : Activity() {
         if (target.audioMode) NativeAudioBridge.nativeSetDeckSpeed(index, targetSpeed)
         else target.player.setPlaybackParameters(PlaybackParameters(targetSpeed, 1f))
 
-        val masterPosition = currentPositionMs(masterIndex)
-        val targetPosition = currentPositionMs(index)
-        // Beat markers use each track's original source timeline. Native positions
-        // already advance through source time at the active tempo ratio; using the
-        // master's effective BPM here would apply pitch twice and shift beat phase.
-        val masterBeatMs = 60_000.0 / master.bpm.toDouble()
-        val phase = (masterPosition - master.beatZeroMs).toDouble() / masterBeatMs
-        val phaseWithinBeat = phase - floor(phase)
-        val targetBeatMs = 60_000.0 / target.bpm.toDouble()
-        val targetBeatNumber = floor((targetPosition - target.beatZeroMs).toDouble() / targetBeatMs)
-        val aligned = target.beatZeroMs +
-            (targetBeatNumber * targetBeatMs + phaseWithinBeat * targetBeatMs).toLong()
-        if (target.audioMode) seekAudioDeck(index, aligned.coerceAtLeast(0L), target.audioPlaying)
-        else target.player.seekTo(aligned.coerceAtLeast(0L))
+        val aligned = TempoSyncMath.alignedTargetPositionMs(
+            masterPositionMs = currentPositionMs(masterIndex),
+            masterBeatZeroMs = master.beatZeroMs,
+            masterBpm = master.bpm,
+            targetPositionMs = currentPositionMs(index),
+            targetBeatZeroMs = target.beatZeroMs,
+            targetBpm = target.bpm
+        ) ?: run {
+            target.syncEnabled = false
+            toast("Could not calculate a reliable beat alignment.")
+            return
+        }
+        if (target.audioMode) seekAudioDeck(index, aligned, target.audioPlaying)
+        else target.player.seekTo(aligned)
+        val masterEffectiveBpm = master.bpm * (1f + master.pitchPercent / 100f)
         target.status.text = "SYNC LOCKED • PHASE TRACKING • ${masterEffectiveBpm} BPM"
         applyDeckSpeed(index)
         toast("Deck ${'A' + index} synced to Deck ${'A' + masterIndex}. Beat phase tracking is active.")
