@@ -16,4 +16,4 @@ Open `/docs` for interactive API documentation.
 
 The current baseline uses librosa for tempo and beat tracking. Kick/snare outputs are spectral heuristic candidates, not a trained neural classifier. Downbeat candidates are provisional. The pair endpoint calculates only a preliminary tempo ratio: it does not phase-align, time-stretch or mix tracks.
 
-Before public deployment add authentication, private object storage, explicit consent, retention/deletion controls, rate limits, upload validation and secure GPU job workers.
+Set `DJ_FULANI_API_KEY` to require a Bearer key on both analysis endpoints; leave it unset only for local development. `/health` reports whether key protection is configured. Before public deployment also add per-user authentication, private object storage, explicit consent, retention/deletion controls, rate limits, upload validation and secure GPU job workers.
