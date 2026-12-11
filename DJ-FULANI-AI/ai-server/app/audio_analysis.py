@@ -10,6 +10,7 @@ class TrackAnalysis:
     sample_rate: int
     bpm: float | None
     bpm_confidence: float
+    bpm_hypotheses: list[dict]
     beat_times_seconds: list[float]
     downbeat_candidates_seconds: list[float]
     kick_candidates_seconds: list[float]
@@ -60,11 +61,24 @@ def analyze_audio(path: str | Path, max_duration: float = 180.0) -> TrackAnalysi
         return chosen
 
     bpm_value = round(bpm, 2) if 40 <= bpm <= 240 else None
+    # Preserve half/double-time interpretations: a beat tracker can lock to
+    # the pulse, half-time, or subdivisions depending on genre and arrangement.
+    hypotheses = []
+    if bpm_value is not None:
+        for candidate, label, penalty in (
+            (bpm_value, "detector", 1.0),
+            (bpm_value / 2.0, "half_time", 0.85),
+            (bpm_value * 2.0, "double_time", 0.85),
+        ):
+            if 40.0 <= candidate <= 240.0 and not any(abs(candidate - h["bpm"]) < 0.01 for h in hypotheses):
+                hypotheses.append({"bpm": round(candidate, 2), "interpretation": label,
+                                   "confidence": round(float(np.clip(confidence * penalty, 0.0, 1.0)), 3)})
     return TrackAnalysis(
         duration_seconds=round(duration, 3),
         sample_rate=sr,
         bpm=bpm_value,
         bpm_confidence=round(confidence, 3),
+        bpm_hypotheses=hypotheses,
         beat_times_seconds=beat_times,
         downbeat_candidates_seconds=beat_times[::4],
         kick_candidates_seconds=peaks(low * (1.0 + flux), 0.88),
