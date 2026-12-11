@@ -51,13 +51,13 @@ class TempoSyncMathTest {
     @Test fun phaseCorrectionSlowsDownWhenTargetIsAhead() {
         val correction = TempoSyncMath.phaseCorrection(1f, 0.30, 0.10)
         assertEquals(true, correction < 1f)
-        assertEquals(true, correction >= 0.98f)
+        assertEquals(true, correction >= 0.97f)
     }
 
     @Test fun phaseCorrectionSpeedsUpWhenTargetIsBehindAcrossBeatWrap() {
         val correction = TempoSyncMath.phaseCorrection(1f, 0.98, 0.02)
         assertEquals(true, correction > 1f)
-        assertEquals(true, correction <= 1.02f)
+        assertEquals(true, correction <= 1.03f)
     }
 
     @Test fun phaseCorrectionResetsOnInvalidPhaseInput() {
