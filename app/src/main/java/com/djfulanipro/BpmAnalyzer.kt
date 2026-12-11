@@ -19,7 +19,10 @@ internal object BpmAnalyzer {
     data class Analysis(
         val bpm: Float,
         val beatZeroMs: Long,
-        val waveform: FloatArray
+        val waveform: FloatArray,
+        val beatTimesMs: LongArray = longArrayOf(),
+        val downbeatTimesMs: LongArray = longArrayOf(),
+        val detector: String = "LEGACY ONSET ANALYZER"
     )
 
     fun analyze(context: Context, uri: Uri): Analysis? {
