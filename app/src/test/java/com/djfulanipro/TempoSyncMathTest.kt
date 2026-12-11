@@ -54,6 +54,12 @@ class TempoSyncMathTest {
         assertEquals(true, correction >= 0.98f)
     }
 
+    @Test fun phaseCorrectionRespondsStronglyEnoughToRecoverBeforeDriftAccumulates() {
+        val correction = TempoSyncMath.phaseCorrection(1f, 0.30, 0.10)
+        assertEquals(true, correction < 0.996f)
+        assertEquals(true, correction >= 0.98f)
+    }
+
     @Test fun phaseCorrectionSpeedsUpWhenTargetIsBehindAcrossBeatWrap() {
         val correction = TempoSyncMath.phaseCorrection(1f, 0.98, 0.02)
         assertEquals(true, correction > 1f)
