@@ -24,6 +24,10 @@ class NativeAudioEngine : AutoCloseable {
     fun setGain(deck: Int, gain: Float) {
         if (created && gain.isFinite()) nativeSetGain(deck, gain.coerceIn(0f, 1.5f))
     }
+    /** 0.0 = song only, 0.5 = both decks, 1.0 = beat only. */
+    fun setCrossfader(value: Float) {
+        if (created && value.isFinite()) nativeSetCrossfader(value.coerceIn(0f, 1f))
+    }
     fun outputSampleRate(): Int = if (created) nativeSampleRate() else 0
     fun pauseAll() { if (created) nativePause() }
 
@@ -42,5 +46,6 @@ class NativeAudioEngine : AutoCloseable {
     private external fun nativePlayDeck(deck: Int)
     private external fun nativeStopDeck(deck: Int)
     private external fun nativeSetGain(deck: Int, gain: Float)
+    private external fun nativeSetCrossfader(value: Float)
     private external fun nativeSampleRate(): Int
 }
