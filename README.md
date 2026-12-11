@@ -33,6 +33,16 @@ This milestone replaces the first MediaPlayer-based four-deck screen with Androi
 - Master-output WAV recording and a separate Video DJ playback screen are included. Jog-wheel touch scratching, more advanced echo/delay/flanger/filter DSP, sampler slicing, headphone cue routing, advanced library management and the full multi-screen djay-style layout remain future milestones. On-device vocal/instrument stem separation is implemented as an optional Demucs screen (see below).
 - Four simultaneous video decoders may exceed a phone's hardware decoder limits. Audio-only decks are recommended for performance on mid-range phones.
 
+## VirtualDJ-style main console
+
+The launcher screen is a full-screen landscape, two-deck mixing console inspired by the supplied reference layout. It replaces the old tabbed workspace on the home screen.
+
+- Deck A uses a blue accent and Deck B uses a red accent. Each has its track title, elapsed-time display, BPM/manual tempo control, load button, coloured waveform, seek bar, jog wheel, pitch fader, Sync, Play/Pause, Cue and Loop controls.
+- The center mixer contains deck selection, rotary LOW/MID/HIGH EQ controls, per-channel volume faders, a level meter, master volume and crossfader.
+- The bottom toolbar connects Hot Cues, Sampler, Effects, Tools, More Controls, Browser, Record, Settings and Exit to the existing app functions.
+- The top toolbar provides access to track loading, settings and stem separation. Video DJ remains available from Tools.
+- The deck playback, BPM analysis, beat alignment, cue, loop, native audio mixer, sampler and recording logic remain in the application; the new screen reorganizes their entry points rather than replacing the audio engine.
+
 ## Custom DJ workspace
 
 - The default screen is a customizable workspace with dual waveform, Deck A, Deck B, sampler, hot cues and media tools panels.
