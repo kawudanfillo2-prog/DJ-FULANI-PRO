@@ -84,3 +84,23 @@ def test_rejected_oversize_upload_removes_partial_temp_file(monkeypatch, tmp_pat
     assert len(created_paths) == 1
     assert not __import__("pathlib").Path(created_paths[0]).exists()
 
+
+
+def test_analysis_requires_configured_bearer_key(monkeypatch):
+    monkeypatch.setenv("DJ_FULANI_API_KEY", "test-secret-key")
+    no_key = client.post("/v1/analyze/track", files={"file": ("track.wav", b"abc", "audio/wav")})
+    bad_key = client.post("/v1/analyze/track", headers={"Authorization": "Bearer wrong"},
+                          files={"file": ("track.wav", b"abc", "audio/wav")})
+    assert no_key.status_code == 401
+    assert bad_key.status_code == 401
+
+
+def test_analysis_accepts_valid_bearer_key(monkeypatch):
+    monkeypatch.setenv("DJ_FULANI_API_KEY", "test-secret-key")
+    class FakeAnalysis:
+        def to_dict(self):
+            return {"bpm": 120.0, "beat_times_seconds": [0.0, .5, 1.0, 1.5]}
+    monkeypatch.setattr(main, "analyze_audio", lambda _path: FakeAnalysis())
+    response = client.post("/v1/analyze/track", headers={"Authorization": "Bearer test-secret-key"},
+                           files={"file": ("track.wav", b"audio-data", "audio/wav")})
+    assert response.status_code == 200
