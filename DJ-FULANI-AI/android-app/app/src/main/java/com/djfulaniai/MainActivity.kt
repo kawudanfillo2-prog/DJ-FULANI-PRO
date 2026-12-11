@@ -44,6 +44,8 @@ class MainActivity : ComponentActivity() {
         var isError by remember { mutableStateOf(false) }
         var audioStatus by remember { mutableStateOf("Local decks are stopped.") }
         var crossfader by remember { mutableFloatStateOf(0f) }
+        var songGain by remember { mutableFloatStateOf(1f) }
+        var beatGain by remember { mutableFloatStateOf(1f) }
         val scope = rememberCoroutineScope()
         val audioEngine = remember { runCatching { NativeAudioEngine() }.getOrNull() }
         DisposableEffect(audioEngine) { onDispose { runCatching { audioEngine?.close() } } }
@@ -125,6 +127,23 @@ class MainActivity : ComponentActivity() {
                     }, valueRange = 0f..1f, enabled = audioEngine != null)
                     Text(if (crossfader < 0.05f) "Song deck" else if (crossfader > 0.95f) "Beat deck" else "Both decks",
                         color = Color.White, style = MaterialTheme.typography.bodySmall)
+                    Spacer(Modifier.height(4.dp))
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text("SONG GAIN", color = SongCyan)
+                        Text((songGain * 100).toInt().toString() + "%", color = Color.White)
+                    }
+                    Slider(value = songGain, onValueChange = { value ->
+                        songGain = value
+                        audioEngine?.setGain(NativeAudioEngine.SONG_DECK, value)
+                    }, valueRange = 0f..1.5f, enabled = audioEngine != null)
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text("BEAT GAIN", color = BeatAmber)
+                        Text((beatGain * 100).toInt().toString() + "%", color = Color.White)
+                    }
+                    Slider(value = beatGain, onValueChange = { value ->
+                        beatGain = value
+                        audioEngine?.setGain(NativeAudioEngine.BEAT_DECK, value)
+                    }, valueRange = 0f..1.5f, enabled = audioEngine != null)
                 }
             }
             Card(colors = CardDefaults.cardColors(containerColor = AiPurple.copy(alpha = .07f))) {
