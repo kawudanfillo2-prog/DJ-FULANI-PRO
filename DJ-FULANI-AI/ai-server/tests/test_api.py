@@ -62,3 +62,25 @@ def test_exact_upload_limit_is_accepted_by_storage(monkeypatch, tmp_path):
         files={"file": ("limit.wav", b"12345678", "audio/wav")},
     )
     assert response.status_code == 200
+
+def test_rejected_oversize_upload_removes_partial_temp_file(monkeypatch, tmp_path):
+    created_paths = []
+    real_named_temporary_file = main.NamedTemporaryFile
+
+    def tracked_temp_file(*args, **kwargs):
+        kwargs["dir"] = tmp_path
+        handle = real_named_temporary_file(*args, **kwargs)
+        created_paths.append(handle.name)
+        return handle
+
+    monkeypatch.setattr(main, "MAX_UPLOAD_BYTES", 8)
+    monkeypatch.setattr(main, "NamedTemporaryFile", tracked_temp_file)
+    response = client.post(
+        "/v1/analyze/track",
+        files={"file": ("large.wav", b"0123456789", "audio/wav")},
+    )
+
+    assert response.status_code == 413
+    assert len(created_paths) == 1
+    assert not __import__("pathlib").Path(created_paths[0]).exists()
+
