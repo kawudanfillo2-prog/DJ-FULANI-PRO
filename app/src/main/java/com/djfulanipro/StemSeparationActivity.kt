@@ -20,6 +20,8 @@ import java.io.BufferedOutputStream
 import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
+import java.io.EOFException
+import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
 import java.nio.ByteBuffer
@@ -176,45 +178,32 @@ class StemSeparationActivity : Activity() {
             val part = File(modelFile.parentFile, modelFile.name + ".part")
             try {
                 modelFile.parentFile?.mkdirs()
-                val connection = (URL(MODEL_URL).openConnection() as HttpURLConnection).apply {
-                    connectTimeout = 30_000
-                    readTimeout = 300_000
-                    setRequestProperty("Accept-Encoding", "identity")
-                    setRequestProperty("Accept", "application/octet-stream")
-                    instanceFollowRedirects = true
-                }
-                activeConnection = connection
-                connection.connect()
-                if (connection.responseCode !in 200..299)
-                    throw IllegalStateException("HTTP ${connection.responseCode}")
-                val total = connection.contentLengthLong
-                val digest = MessageDigest.getInstance("SHA-256")
-                var done = 0L
-                connection.inputStream.use { input ->
-                    FileOutputStream(part).use { output ->
-                        val buffer = ByteArray(256 * 1024)
-                        while (true) {
-                            if (cancelled.get()) throw InterruptedException("Cancelled")
-                            val n = input.read(buffer)
-                            if (n < 0) break
-                            output.write(buffer, 0, n)
-                            digest.update(buffer, 0, n)
-                            done += n
-                            val fraction = if (total > 0) done.toFloat() / total else 0f
-                            updateProgress(fraction, "Ana sauke model… ${done / (1024 * 1024)} MB")
-                        }
+
+                // Keep partial bytes after a network interruption and verify the
+                // complete model before promoting it to the live model path.
+                var verified = false
+                for (verificationAttempt in 1..2) {
+                    downloadModelResumable(part)
+                    val actualHash = sha256File(part)
+                    if (actualHash.equals(MODEL_SHA256, ignoreCase = true)) {
+                        verified = true
+                        break
+                    }
+                    part.delete()
+                    if (verificationAttempt == 1) {
+                        updateProgress(
+                            0f,
+                            "An sauke bayanai amma SHA-256 bai dace ba. Ana sake sauke cikakkiyar model…"
+                        )
                     }
                 }
-                connection.disconnect()
-                activeConnection = null
-                val actualHash = digest.digest().joinToString("") {
-                    "%02x".format(it.toInt() and 0xff)
+                if (!verified) {
+                    throw IllegalStateException("SHA-256 bai yi daidai ba bayan sake saukewa. Ba a saka model ɗin ba.")
                 }
-                if (!actualHash.equals(MODEL_SHA256, ignoreCase = true)) {
-                    part.delete()
-                    throw IllegalStateException("SHA-256 bai yi daidai ba; an soke model ɗin.")
+
+                if (modelFile.exists() && !modelFile.delete()) {
+                    throw IOException("Ba a iya maye gurbin tsohon model ba.")
                 }
-                if (modelFile.exists()) modelFile.delete()
                 if (!part.renameTo(modelFile)) {
                     part.copyTo(modelFile, overwrite = true)
                     part.delete()
@@ -225,9 +214,12 @@ class StemSeparationActivity : Activity() {
                     endWork()
                 }
             } catch (e: Exception) {
-                part.delete()
                 runOnUiThread {
-                    status.text = if (cancelled.get()) "An soke sauke model." else "Download bai yi nasara ba: ${e.message}"
+                    status.text = if (cancelled.get()) {
+                        "An soke saukarwa. An bar abin da ya sauka domin a ci gaba daga nan."
+                    } else {
+                        "Download bai yi nasara ba: ${e.message}"
+                    }
                     endWork()
                 }
             } finally {
@@ -235,6 +227,159 @@ class StemSeparationActivity : Activity() {
                 activeConnection = null
             }
         }.start()
+    }
+
+    /**
+     * Resume with HTTP Range when the connection drops. If a mirror ignores Range,
+     * restart safely instead of appending a second full model to the partial file.
+     */
+    private fun downloadModelResumable(part: File) {
+        val maxAttempts = 6
+        var lastError: Exception? = null
+
+        for (attempt in 1..maxAttempts) {
+            if (cancelled.get()) throw InterruptedException("An soke saukarwa.")
+            var connection: HttpURLConnection? = null
+            try {
+                val offset = if (part.exists()) part.length() else 0L
+                connection = (URL(MODEL_URL).openConnection() as HttpURLConnection).apply {
+                    requestMethod = "GET"
+                    connectTimeout = 45_000
+                    readTimeout = 90_000
+                    instanceFollowRedirects = true
+                    useCaches = false
+                    setRequestProperty("Accept-Encoding", "identity")
+                    setRequestProperty("Accept", "application/octet-stream")
+                    setRequestProperty("User-Agent", "DJ-FULANI-PRO Android")
+                    setRequestProperty("Connection", "close")
+                    if (offset > 0L) setRequestProperty("Range", "bytes=$offset-")
+                }
+                activeConnection = connection
+
+                val responseCode = connection.responseCode
+                val contentRange = connection.getHeaderField("Content-Range").orEmpty()
+                val rangeMatch = CONTENT_RANGE_REGEX.find(contentRange)
+
+                val append: Boolean
+                val totalBytes: Long
+                val expectedResponseBytes: Long
+
+                when (responseCode) {
+                    HttpURLConnection.HTTP_PARTIAL -> {
+                        val match = rangeMatch
+                            ?: throw IOException("Server bai bayar da ingantaccen Content-Range ba.")
+                        val rangeStart = match.groupValues[1].toLong()
+                        val rangeEnd = match.groupValues[2].toLong()
+                        val remoteTotal = match.groupValues[3].toLong()
+                        if (rangeStart != offset || rangeEnd < rangeStart || remoteTotal <= rangeEnd) {
+                            part.delete()
+                            throw IOException("Bayanin Range daga server bai yi daidai ba; an share guntun fayil ɗin.")
+                        }
+                        append = offset > 0L
+                        totalBytes = remoteTotal
+                        expectedResponseBytes = rangeEnd - rangeStart + 1L
+                    }
+
+                    HttpURLConnection.HTTP_OK -> {
+                        append = false
+                        expectedResponseBytes = connection.contentLengthLong
+                        totalBytes = expectedResponseBytes
+                    }
+
+                    416 -> {
+                        val unsatisfied = UNSATISFIED_RANGE_REGEX.find(contentRange)
+                            ?.groupValues?.get(1)?.toLongOrNull()
+                        if (unsatisfied != null && offset == unsatisfied) return
+                        part.delete()
+                        throw IOException("Server ya ƙi Range request; an share guntun saukarwar domin a sake farawa.")
+                    }
+
+                    else -> throw IOException("HTTP $responseCode daga model server.")
+                }
+
+                val startingBytes = if (append) offset else 0L
+                var received = 0L
+                connection.inputStream.use { input ->
+                    FileOutputStream(part, append).use { output ->
+                        val buffer = ByteArray(256 * 1024)
+                        while (true) {
+                            if (cancelled.get()) throw InterruptedException("An soke saukarwa.")
+                            val count = input.read(buffer)
+                            if (count < 0) break
+                            output.write(buffer, 0, count)
+                            received += count
+                            val done = startingBytes + received
+                            val fraction = if (totalBytes > 0L) {
+                                done.toFloat() / totalBytes.toFloat()
+                            } else {
+                                done.toFloat() / (55f * 1024f * 1024f)
+                            }
+                            val sizeLabel = if (totalBytes > 0L) {
+                                "${done / (1024 * 1024)} / ${totalBytes / (1024 * 1024)} MB"
+                            } else {
+                                "${done / (1024 * 1024)} MB"
+                            }
+                            updateProgress(fraction, "Ana sauke model… $sizeLabel")
+                        }
+                        output.fd.sync()
+                    }
+                }
+
+                if (expectedResponseBytes > 0L && received != expectedResponseBytes) {
+                    throw EOFException("An katse haɗin saukarwa: an samu $received daga $expectedResponseBytes bytes.")
+                }
+                if (totalBytes > 0L && part.length() != totalBytes) {
+                    throw EOFException(
+                        "Saukarwar ba ta cika ba: ${part.length() / (1024 * 1024)} MB daga " +
+                            "${totalBytes / (1024 * 1024)} MB. Ana ci gaba daga inda ta tsaya."
+                    )
+                }
+                if (part.length() <= 50_000_000L) {
+                    throw EOFException("Fayil ɗin model bai kai cikakken girman da ake buƙata ba.")
+                }
+                return
+            } catch (e: InterruptedException) {
+                throw e
+            } catch (e: Exception) {
+                if (cancelled.get()) throw InterruptedException("An soke saukarwa.")
+                lastError = e
+                if (attempt == maxAttempts) {
+                    throw IOException("Ba a iya kammala saukarwar bayan ƙoƙari $maxAttempts: ${e.message}", e)
+                }
+                val savedBytes = if (part.exists()) part.length() else 0L
+                val fraction = savedBytes.toFloat() / (55f * 1024f * 1024f)
+                updateProgress(
+                    fraction,
+                    "Haɗin ya katse. Ana sake haɗawa ($attempt/$maxAttempts)… " +
+                        "${savedBytes / (1024 * 1024)} MB sun riga sun sauka; za a ci gaba daga nan."
+                )
+                try {
+                    Thread.sleep(1_000L * attempt.toLong())
+                } catch (interrupted: InterruptedException) {
+                    throw interrupted
+                }
+            } finally {
+                connection?.disconnect()
+                if (activeConnection === connection) activeConnection = null
+            }
+        }
+
+        throw IOException("Ba a iya sauke model ba.", lastError)
+    }
+
+    private fun sha256File(file: File): String {
+        val digest = MessageDigest.getInstance("SHA-256")
+        FileInputStream(file).use { input ->
+            val buffer = ByteArray(512 * 1024)
+            while (true) {
+                val count = input.read(buffer)
+                if (count < 0) break
+                digest.update(buffer, 0, count)
+            }
+        }
+        return digest.digest().joinToString("") {
+            "%02x".format(it.toInt() and 0xff)
+        }
     }
 
     private fun separateSelectedTrack() {
@@ -438,5 +583,9 @@ class StemSeparationActivity : Activity() {
             "https://huggingface.co/adefossez/HTDemucs-6s/resolve/3c5ee475be622df764938de97e4281a7b07ffa58/5c90dfd2.safetensors"
         private const val MODEL_SHA256 =
             "d2a1745f0744721f6b8ca5bf469b67c651ea5ed1b52998cab033b2158609d411"
+        private val CONTENT_RANGE_REGEX =
+            Regex("""bytes\s+(\d+)-(\d+)/(\d+)""", RegexOption.IGNORE_CASE)
+        private val UNSATISFIED_RANGE_REGEX =
+            Regex("""bytes\s+\*/(\d+)""", RegexOption.IGNORE_CASE)
     }
 }
