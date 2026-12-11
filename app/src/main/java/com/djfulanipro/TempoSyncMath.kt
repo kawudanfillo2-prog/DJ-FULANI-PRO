@@ -42,6 +42,36 @@ internal object TempoSyncMath {
         return aligned.coerceAtLeast(0L)
     }
 
+    /** Fractional phase inside the observed beat interval at a source timestamp. */
+    fun phaseAtPosition(positionMs: Long, beatTimesMs: LongArray): Double? {
+        if (beatTimesMs.size < 2 || positionMs < beatTimesMs.first() || positionMs > beatTimesMs.last()) return null
+        val index = beatTimesMs.indexOfLast { it <= positionMs }.coerceIn(0, beatTimesMs.size - 2)
+        val start = beatTimesMs[index]
+        val end = beatTimesMs[index + 1]
+        if (end <= start) return null
+        return ((positionMs - start).toDouble() / (end - start)).coerceIn(0.0, 1.0)
+    }
+
+    /**
+     * Match the master's measured beat phase to the target's nearest local beat interval.
+     * This uses analyzed beat timestamps instead of assuming a perfectly straight BPM grid.
+     */
+    fun alignUsingBeatGrids(
+        masterPositionMs: Long,
+        masterBeatTimesMs: LongArray,
+        targetPositionMs: Long,
+        targetBeatTimesMs: LongArray,
+    ): Long? {
+        val phase = phaseAtPosition(masterPositionMs, masterBeatTimesMs) ?: return null
+        if (targetBeatTimesMs.size < 2) return null
+        val targetIndex = targetBeatTimesMs.indexOfLast { it <= targetPositionMs }
+            .coerceIn(0, targetBeatTimesMs.size - 2)
+        val start = targetBeatTimesMs[targetIndex]
+        val end = targetBeatTimesMs[targetIndex + 1]
+        if (end <= start) return null
+        return (start + phase * (end - start)).toLong().coerceAtLeast(0L)
+    }
+
     /**
      * Smooth phase correction. Positive wrapped error means the target deck
      * is ahead of the master and should slow down; the trim is capped at 2%.
