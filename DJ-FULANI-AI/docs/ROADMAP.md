@@ -13,7 +13,8 @@
 - [ ] Replace short preview buffers with safe full-track PCM streaming/ring buffers.
 - [ ] Add safe deck-buffer swapping and robust resampling.
 - [x] Stream cloud uploads to temporary disk files in bounded 1 MiB chunks; enforce the 80 MiB cap without buffering the whole upload in RAM.
-- [ ] Add API authentication, cloud job queue, private storage and retention/deletion controls.
+- [x] Add optional shared Bearer API-key protection for analysis endpoints and Android client header support.
+- [ ] Add per-user authentication, cloud job queue, private storage and retention/deletion controls.
 - [ ] Integrate validated beat/downbeat model after license review.
 - [ ] Train/evaluate kick/snare classifier on labeled audio.
 - [ ] Implement pitch-preserving time stretch and BPM/phase synchronization.
