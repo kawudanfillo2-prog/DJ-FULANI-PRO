@@ -5,6 +5,7 @@ package com.djfulanipro
 import android.app.Activity
 import android.app.AlertDialog
 import android.content.Intent
+import android.content.ClipData
 import android.database.Cursor
 import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
@@ -20,6 +21,7 @@ import android.os.Looper
 import android.provider.OpenableColumns
 import android.text.InputType
 import android.view.Gravity
+import android.view.DragEvent
 import android.view.View
 import android.view.ViewGroup
 import android.widget.Button
@@ -107,7 +109,19 @@ class MainActivity : Activity() {
     private var pageHost: LinearLayout? = null
     private var recordButton: Button? = null
     private var dualWaveformView: DualWaveformView? = null
-    private var activePage = "CLASSIC"
+    private var activePage = "WORKSPACE"
+    private val workspaceModuleIds = listOf("WAVEFORM", "DECK_A", "DECK_B", "SAMPLER", "CUES", "TOOLS")
+    private val workspaceModuleTitles = mapOf(
+        "WAVEFORM" to "DUAL WAVEFORM",
+        "DECK_A" to "DECK A",
+        "DECK_B" to "DECK B",
+        "SAMPLER" to "PERFORMANCE SAMPLER",
+        "CUES" to "HOT CUES",
+        "TOOLS" to "MEDIA TOOLS"
+    )
+    private var workspaceOrder = mutableListOf("WAVEFORM", "DECK_A", "DECK_B", "SAMPLER", "TOOLS", "CUES")
+    private var hiddenWorkspaceModules = mutableSetOf("CUES")
+    private var workspaceHost: LinearLayout? = null
 
     private val progressTask = object : Runnable {
         override fun run() {
@@ -152,6 +166,7 @@ class MainActivity : Activity() {
         window.navigationBarColor = Color.rgb(6, 10, 17)
         val audioReady = try { NativeAudioBridge.nativeStartEngine() } catch (_: Exception) { false }
         if (!audioReady) Toast.makeText(this, "Native audio engine could not start on this device.", Toast.LENGTH_LONG).show()
+        loadWorkspacePreferences()
         buildConsole()
         mainHandler.post(progressTask)
     }
@@ -204,13 +219,8 @@ class MainActivity : Activity() {
             addView(label("DJ FULANI PRO", 20f, Color.WHITE))
             addView(label("PROFESSIONAL DJ WORKSTATION", 8f, Color.rgb(45, 200, 255)))
         }, LinearLayout.LayoutParams(0, dp(44), 1f))
-        header.addView(button("VIDEO DJ") {
-            startActivity(Intent(this, VideoDjActivity::class.java))
-        })
-        header.addView(button("STEMS") {
-            startActivity(Intent(this, StemSeparationActivity::class.java))
-        })
-        header.addView(button("MENU") { showModeMenu() })
+        header.addView(button("LAYOUT") { showWorkspaceLayoutDialog() })
+        header.addView(button("MODE") { showModeMenu() })
         root.addView(header)
 
         val tabsScroll = HorizontalScrollView(this).apply {
@@ -220,7 +230,7 @@ class MainActivity : Activity() {
             orientation = LinearLayout.HORIZONTAL
             setPadding(0, dp(4), 0, dp(4))
         }
-        listOf("CLASSIC", "4 DECK", "WAVEFORM", "MIXER", "SAMPLER", "CUE", "SETTINGS").forEach { page ->
+        listOf("WORKSPACE", "CLASSIC", "4 DECK", "WAVEFORM", "MIXER", "SAMPLER", "CUE", "SETTINGS").forEach { page ->
             tabs.addView(button(page) { showPage(page) },
                 LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, dp(38))
                     .apply { setMargins(dp(2), 0, dp(2), 0) })
@@ -249,16 +259,15 @@ class MainActivity : Activity() {
     }
 
     private fun showModeMenu() {
-        val choices = arrayOf("STARTER", "CLASSIC", "4-DECK PRO", "AUTOMIX 🔒", "SETTINGS")
+        val choices = arrayOf("CUSTOM WORKSPACE", "CLASSIC TWO-DECK", "FOUR-DECK PRO", "SETTINGS")
         AlertDialog.Builder(this)
             .setTitle("DJ FULANI PRO")
             .setItems(choices) { _, which ->
                 when (which) {
-                    0 -> showPage("CLASSIC")
+                    0 -> showPage("WORKSPACE")
                     1 -> showPage("CLASSIC")
                     2 -> showPage("4 DECK")
-                    3 -> toast("AUTOMIX is reserved for a later PRO milestone.")
-                    4 -> showPage("SETTINGS")
+                    3 -> showPage("SETTINGS")
                 }
             }
             .show()
@@ -284,6 +293,7 @@ class MainActivity : Activity() {
         val host = pageHost ?: return
         host.removeAllViews()
         when (page) {
+            "WORKSPACE" -> renderWorkspace(host)
             "CLASSIC" -> {
                 host.addView(label("CLASSIC • TWO-DECK PERFORMANCE", 11f, Color.rgb(42, 194, 255)))
                 val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
@@ -313,6 +323,210 @@ class MainActivity : Activity() {
             "SETTINGS" -> host.addView(createSettingsPage())
             else -> host.addView(label("Choose a DJ mode.", 14f))
         }
+    }
+
+
+    private fun loadWorkspacePreferences() {
+        val prefs = getSharedPreferences("dj_fulani_workspace", MODE_PRIVATE)
+        val savedOrder = prefs.getString("module_order", null)
+        if (!savedOrder.isNullOrBlank()) {
+            val parsed = savedOrder.split(",").filter { it in workspaceModuleIds }
+            workspaceOrder = (parsed + workspaceModuleIds.filterNot { it in parsed }).toMutableList()
+        }
+        hiddenWorkspaceModules = prefs.getStringSet("hidden_modules", setOf("CUES"))
+            ?.filter { it in workspaceModuleIds }?.toMutableSet() ?: mutableSetOf("CUES")
+    }
+
+    private fun saveWorkspacePreferences() {
+        getSharedPreferences("dj_fulani_workspace", MODE_PRIVATE).edit()
+            .putString("module_order", workspaceOrder.joinToString(","))
+            .putStringSet("hidden_modules", hiddenWorkspaceModules.toSet())
+            .apply()
+    }
+
+    private fun showWorkspaceLayoutDialog() {
+        val labels = workspaceModuleIds.map { workspaceModuleTitles[it] ?: it }.toTypedArray()
+        val checked = BooleanArray(workspaceModuleIds.size) { index ->
+            workspaceModuleIds[index] !in hiddenWorkspaceModules
+        }
+        AlertDialog.Builder(this)
+            .setTitle("CUSTOMIZE WORKSPACE")
+            .setMultiChoiceItems(labels, checked) { _, which, isChecked ->
+                val id = workspaceModuleIds[which]
+                if (isChecked) hiddenWorkspaceModules.remove(id) else hiddenWorkspaceModules.add(id)
+            }
+            .setPositiveButton("SAVE LAYOUT") { _, _ ->
+                saveWorkspacePreferences()
+                if (activePage == "WORKSPACE") showPage("WORKSPACE")
+            }
+            .setNegativeButton("CANCEL", null)
+            .setNeutralButton("RESET") { _, _ ->
+                workspaceOrder = mutableListOf("WAVEFORM", "DECK_A", "DECK_B", "SAMPLER", "TOOLS", "CUES")
+                hiddenWorkspaceModules = mutableSetOf("CUES")
+                saveWorkspacePreferences()
+                if (activePage == "WORKSPACE") showPage("WORKSPACE")
+            }
+            .show()
+    }
+
+    private fun moveWorkspaceModule(moduleId: String, delta: Int) {
+        val from = workspaceOrder.indexOf(moduleId)
+        val to = (from + delta).coerceIn(0, workspaceOrder.lastIndex)
+        if (from < 0 || from == to) return
+        val item = workspaceOrder.removeAt(from)
+        workspaceOrder.add(to, item)
+        saveWorkspacePreferences()
+        if (activePage == "WORKSPACE") showPage("WORKSPACE")
+    }
+
+    private fun showWorkspacePanelMenu(moduleId: String) {
+        val from = workspaceOrder.indexOf(moduleId)
+        val choices = arrayListOf<String>()
+        val actions = arrayListOf<Int>()
+        if (from > 0) { choices.add("MOVE UP"); actions.add(-1) }
+        if (from in 0 until workspaceOrder.lastIndex) { choices.add("MOVE DOWN"); actions.add(1) }
+        choices.add("HIDE PANEL")
+        actions.add(2)
+        AlertDialog.Builder(this)
+            .setTitle(workspaceModuleTitles[moduleId] ?: moduleId)
+            .setItems(choices.toTypedArray()) { _, which ->
+                when (actions[which]) {
+                    -1 -> moveWorkspaceModule(moduleId, -1)
+                    1 -> moveWorkspaceModule(moduleId, 1)
+                    2 -> {
+                        hiddenWorkspaceModules.add(moduleId)
+                        saveWorkspacePreferences()
+                        showPage("WORKSPACE")
+                    }
+                }
+            }
+            .show()
+    }
+
+    private fun renderWorkspace(host: LinearLayout) {
+        workspaceHost = host
+        val toolbar = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(6), dp(6), dp(6), dp(6))
+            setBackgroundColor(Color.rgb(12, 23, 38))
+        }
+        toolbar.addView(label("DJ WORKSPACE • PERSONAL LAYOUT", 11f, Color.rgb(42, 194, 255)),
+            LinearLayout.LayoutParams(0, dp(36), 1f))
+        toolbar.addView(button("EDIT") { showWorkspaceLayoutDialog() })
+        host.addView(toolbar)
+
+        workspaceOrder.filterNot { it in hiddenWorkspaceModules }.forEach { moduleId ->
+            val panel = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(dp(5), dp(4), dp(5), dp(5))
+                setBackgroundColor(Color.rgb(16, 27, 42))
+            }
+            val head = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+            }
+            val handle = label("☰  ${workspaceModuleTitles[moduleId] ?: moduleId}", 11f,
+                Color.rgb(80, 205, 255)).apply {
+                setPadding(dp(6), dp(5), dp(6), dp(5))
+            }
+            head.addView(handle, LinearLayout.LayoutParams(0, dp(34), 1f))
+            head.addView(button("⋮") { showWorkspacePanelMenu(moduleId) })
+            panel.addView(head)
+            panel.addView(createWorkspaceModule(moduleId))
+            panel.setOnDragListener { _, event ->
+                when (event.action) {
+                    DragEvent.ACTION_DRAG_STARTED -> event.localState is String
+                    DragEvent.ACTION_DRAG_ENTERED -> {
+                        panel.alpha = 0.72f
+                        true
+                    }
+                    DragEvent.ACTION_DRAG_EXITED -> {
+                        panel.alpha = 1f
+                        true
+                    }
+                    DragEvent.ACTION_DROP -> {
+                        val draggedId = event.localState as? String
+                        if (draggedId != null && draggedId != moduleId) {
+                            val oldIndex = workspaceOrder.indexOf(draggedId)
+                            val targetIndex = workspaceOrder.indexOf(moduleId)
+                            if (oldIndex >= 0 && targetIndex >= 0) {
+                                workspaceOrder.removeAt(oldIndex)
+                                val insertIndex = if (oldIndex < targetIndex) targetIndex - 1 else targetIndex
+                                workspaceOrder.add(insertIndex.coerceIn(0, workspaceOrder.size), draggedId)
+                                saveWorkspacePreferences()
+                                showPage("WORKSPACE")
+                            }
+                        }
+                        true
+                    }
+                    DragEvent.ACTION_DRAG_ENDED -> {
+                        panel.alpha = 1f
+                        true
+                    }
+                    else -> true
+                }
+            }
+            handle.setOnLongClickListener {
+                val clip = ClipData.newPlainText("workspace-module", moduleId)
+                panel.startDragAndDrop(clip, View.DragShadowBuilder(panel), moduleId, 0)
+            }
+            host.addView(panel, LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { setMargins(0, dp(4), 0, dp(4)) })
+        }
+        if (workspaceOrder.all { it in hiddenWorkspaceModules }) {
+            host.addView(label("No panels are visible. Tap EDIT to add panels.", 12f, Color.LTGRAY))
+        }
+    }
+
+    private fun createWorkspaceModule(moduleId: String): View {
+        return when (moduleId) {
+            "WAVEFORM" -> createDualWaveformPage()
+            "DECK_A" -> createDeckWorkspaceView(0)
+            "DECK_B" -> createDeckWorkspaceView(1)
+            "SAMPLER" -> createSamplerSection()
+            "CUES" -> createCuePage()
+            "TOOLS" -> createWorkspaceTools()
+            else -> label("Unknown workspace panel.", 10f, Color.LTGRAY)
+        }
+    }
+
+    private fun createDeckWorkspaceView(index: Int): View {
+        val deckView = deckViews[index]
+        (deckView.parent as? ViewGroup)?.removeView(deckView)
+        return LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            addView(deckView, LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ))
+        }
+    }
+
+    private fun createWorkspaceTools(): View {
+        val panel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(6), dp(6), dp(6), dp(6))
+            setBackgroundColor(Color.rgb(8, 15, 25))
+        }
+        panel.addView(label("MEDIA & EXTRA TOOLS", 10f, Color.rgb(42, 194, 255)))
+        val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        row.addView(button("LOAD DECK A") { openDeckPicker(0) },
+            LinearLayout.LayoutParams(0, dp(42), 1f))
+        row.addView(button("LOAD DECK B") { openDeckPicker(1) },
+            LinearLayout.LayoutParams(0, dp(42), 1f))
+        panel.addView(row)
+        val tools = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        tools.addView(button("VIDEO DJ") {
+            startActivity(Intent(this@MainActivity, VideoDjActivity::class.java))
+        }, LinearLayout.LayoutParams(0, dp(42), 1f))
+        tools.addView(button("STEM SEPARATOR") {
+            startActivity(Intent(this@MainActivity, StemSeparationActivity::class.java))
+        }, LinearLayout.LayoutParams(0, dp(42), 1f))
+        panel.addView(tools)
+        return panel
     }
 
     private fun createDualWaveformPage(): View {
