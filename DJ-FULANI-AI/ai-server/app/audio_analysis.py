@@ -21,6 +21,22 @@ class TrackAnalysis:
     def to_dict(self):
         return asdict(self)
 
+
+def build_tempo_hypotheses(bpm: float | None, confidence: float) -> list[dict]:
+    """Return bounded pulse/half-time/double-time candidates without claiming they are equally likely."""
+    if bpm is None or not np.isfinite(bpm) or not 40.0 <= bpm <= 240.0:
+        return []
+    hypotheses = []
+    for candidate, label, penalty in (
+        (float(bpm), "detector", 1.0),
+        (float(bpm) / 2.0, "half_time", 0.85),
+        (float(bpm) * 2.0, "double_time", 0.85),
+    ):
+        if 40.0 <= candidate <= 240.0 and not any(abs(candidate - item["bpm"]) < 0.01 for item in hypotheses):
+            hypotheses.append({"bpm": round(candidate, 2), "interpretation": label,
+                               "confidence": round(float(np.clip(confidence * penalty, 0.0, 1.0)), 3)})
+    return hypotheses
+
 def analyze_audio(path: str | Path, max_duration: float = 180.0) -> TrackAnalysis:
     y, sr = librosa.load(str(path), sr=22050, mono=True, duration=max_duration)
     if len(y) < sr * 3:
@@ -61,18 +77,7 @@ def analyze_audio(path: str | Path, max_duration: float = 180.0) -> TrackAnalysi
         return chosen
 
     bpm_value = round(bpm, 2) if 40 <= bpm <= 240 else None
-    # Preserve half/double-time interpretations: a beat tracker can lock to
-    # the pulse, half-time, or subdivisions depending on genre and arrangement.
-    hypotheses = []
-    if bpm_value is not None:
-        for candidate, label, penalty in (
-            (bpm_value, "detector", 1.0),
-            (bpm_value / 2.0, "half_time", 0.85),
-            (bpm_value * 2.0, "double_time", 0.85),
-        ):
-            if 40.0 <= candidate <= 240.0 and not any(abs(candidate - h["bpm"]) < 0.01 for h in hypotheses):
-                hypotheses.append({"bpm": round(candidate, 2), "interpretation": label,
-                                   "confidence": round(float(np.clip(confidence * penalty, 0.0, 1.0)), 3)})
+    hypotheses = build_tempo_hypotheses(bpm_value, confidence)
     return TrackAnalysis(
         duration_seconds=round(duration, 3),
         sample_rate=sr,
