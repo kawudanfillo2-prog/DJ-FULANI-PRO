@@ -1604,6 +1604,7 @@ class MainActivity : Activity() {
         }
         if (deck.audioMode) {
             deck.audioPlaying = !deck.audioPlaying
+            if (deck.audioPlaying) ensurePlayingDeckIsMaster(index)
             NativeAudioBridge.nativeSetDeckPlaying(index, deck.audioPlaying)
             deck.status.text = if (deck.audioPlaying) "PLAYING • SHARED MIXER" else "PAUSED"
             deck.playButton.text = if (deck.audioPlaying) "Ⅱ\nPAUSE" else "▶\nPLAY"
@@ -1618,6 +1619,7 @@ class MainActivity : Activity() {
             deck.status.text = "PAUSED"
             deck.playButton.text = "PLAY"
         } else {
+            ensurePlayingDeckIsMaster(index)
             deck.player.play()
             deck.status.text = "PLAYING"
             deck.playButton.text = "Ⅱ\nPAUSE"
@@ -1748,20 +1750,37 @@ class MainActivity : Activity() {
             .show()
     }
 
-    private fun setMasterDeck(index: Int) {
+    private fun ensurePlayingDeckIsMaster(index: Int) {
+        val activeMaster = decks.indexOfFirst { deck ->
+            deck.isMaster && deck.loaded &&
+                (if (deck.audioMode) deck.audioPlaying else deck.player.isPlaying)
+        }
+        if (activeMaster < 0) setMasterDeck(index, announce = false)
+    }
+
+    private fun setMasterDeck(index: Int, announce: Boolean = true) {
         decks.forEachIndexed { i, deck ->
             deck.isMaster = i == index
             deck.masterButton.text = if (deck.isMaster) "MASTER" else "SET MASTER"
         }
         applyAllDeckSpeeds()
-        toast("Deck ${'A' + index} is the tempo master.")
+        if (announce) toast("Deck ${'A' + index} is the tempo master.")
     }
 
     private fun syncDeck(index: Int) {
         val target = decks[index]
-        val masterIndex = decks.indexOfFirst { it.isMaster }
+        if (target.syncEnabled) {
+            target.syncEnabled = false
+            target.syncCorrection = 1f
+            target.syncButton.text = "SYNC"
+            target.status.text = "SYNC RELEASED • MANUAL TEMPO"
+            applyDeckSpeed(index)
+            toast("Deck ${'A' + index} sync lock released.")
+            return
+        }
+        val masterIndex = decks.indexOfFirst { it.isMaster && it.loaded }
         if (masterIndex < 0 || masterIndex == index) {
-            toast("Choose another deck as the tempo master.")
+            toast("Play the track you want to follow first, then tap SYNC on the other deck.")
             return
         }
         val master = decks[masterIndex]
@@ -1777,6 +1796,7 @@ class MainActivity : Activity() {
         }
         target.syncEnabled = true
         target.syncCorrection = 1f
+        target.syncButton.text = "LOCKED"
         if (target.audioMode) NativeAudioBridge.nativeSetDeckSpeed(index, targetSpeed)
         else target.player.setPlaybackParameters(PlaybackParameters(targetSpeed, 1f))
 
