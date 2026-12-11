@@ -64,6 +64,7 @@ class MainActivity : Activity() {
         val status: TextView,
         val bpmButton: Button,
         val masterButton: Button,
+        val syncButton: Button,
         val playButton: Button,
         val seek: SeekBar,
         val waveform: WaveformView,
