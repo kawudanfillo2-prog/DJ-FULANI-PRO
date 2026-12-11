@@ -257,7 +257,7 @@ class StemSeparationActivity : Activity() {
 
     private fun separateSelectedTrack() {
         val uri = selectedUri ?: run { toast("Da farko zaɓi waka."); return }
-        if (!modelFile.exists()) { toast("Da farko sauke model."); return }
+        if (!modelReady || !modelFile.exists()) { toast("Ana shirya built-in stem model."); return }
         if (working) return
         beginWork()
         Thread {
