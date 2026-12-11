@@ -1807,15 +1807,21 @@ class MainActivity : Activity() {
         if (target.audioMode) NativeAudioBridge.nativeSetDeckSpeed(index, targetSpeed)
         else target.player.setPlaybackParameters(PlaybackParameters(targetSpeed, 1f))
 
-        val aligned = TempoSyncMath.alignedTargetPositionMs(
-            masterPositionMs = currentPositionMs(masterIndex),
+        val masterPosition = currentPositionMs(masterIndex)
+        val targetPosition = currentPositionMs(index)
+        val aiGridAlignment = TempoSyncMath.alignUsingBeatGrids(
+            masterPosition, master.beatTimesMs, targetPosition, target.beatTimesMs
+        )
+        val aligned = aiGridAlignment ?: TempoSyncMath.alignedTargetPositionMs(
+            masterPositionMs = masterPosition,
             masterBeatZeroMs = master.beatZeroMs,
             masterBpm = master.bpm,
-            targetPositionMs = currentPositionMs(index),
+            targetPositionMs = targetPosition,
             targetBeatZeroMs = target.beatZeroMs,
             targetBpm = target.bpm
         ) ?: run {
             target.syncEnabled = false
+            target.syncButton.text = "SYNC"
             toast("Could not calculate a reliable beat alignment.")
             return
         }
