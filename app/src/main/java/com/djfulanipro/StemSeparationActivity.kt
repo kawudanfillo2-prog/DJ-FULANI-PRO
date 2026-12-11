@@ -175,12 +175,6 @@ class StemSeparationActivity : Activity() {
      */
     private fun prepareBundledModel() {
         if (working) return
-        if (modelFile.isFile && modelFile.length() > 50_000_000L) {
-            status.text = "MODEL READY ✓ • OFFLINE • BUNDLED IN APK"
-            refreshModelState()
-            toast("Demucs stem model is already installed.")
-            return
-        }
         beginWork()
         modelButton.text = "INSTALLING BUILT-IN MODEL…"
         status.text = "Ana shirya Demucs 6-stem model daga cikin APK…"
@@ -188,6 +182,14 @@ class StemSeparationActivity : Activity() {
             val part = File(modelFile.parentFile, modelFile.name + ".part")
             try {
                 modelFile.parentFile?.mkdirs()
+                if (modelFile.isFile && modelFile.length() > 50_000_000L && sha256File(modelFile).equals(MODEL_SHA256, ignoreCase = true)) {
+                    modelReady = true
+                    runOnUiThread {
+                        status.text = "MODEL READY ✓ • OFFLINE • BUNDLED IN APK"
+                        endWork()
+                    }
+                    return@Thread
+                }
                 if (part.exists()) part.delete()
                 assets.open(STEM_MODEL_ASSET).use { input ->
                     FileOutputStream(part).use { output ->
@@ -200,7 +202,7 @@ class StemSeparationActivity : Activity() {
                             output.write(buffer, 0, count)
                             copied += count
                             updateProgress(
-                                (copied.toFloat() / STEM_MODEL_BYTES).coerceIn(0f, 1f),
+                                (copied.toFloat() / STEM_MODEL_ESTIMATED_BYTES).coerceIn(0f, 1f),
                                 "Ana saka built-in Demucs model… " + (copied / (1024 * 1024)) + " / 55 MB"
                             )
                         }
@@ -208,9 +210,7 @@ class StemSeparationActivity : Activity() {
                     }
                 }
                 if (cancelled.get()) throw InterruptedException("An soke shirya model.")
-                if (part.length() != STEM_MODEL_BYTES) {
-                    throw IOException("Built-in Demucs model size check failed.")
-                }
+                if (part.length() < 50_000_000L) throw IOException("Built-in Demucs model is incomplete.")
                 val actualHash = sha256File(part)
                 if (!actualHash.equals(MODEL_SHA256, ignoreCase = true)) {
                     throw IOException("Built-in Demucs model checksum bai yi daidai ba.")
