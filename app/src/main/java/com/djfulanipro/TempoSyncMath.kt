@@ -41,4 +41,19 @@ internal object TempoSyncMath {
         val aligned = targetBeatZeroMs + ((targetBeat + phase) * targetBeatMs).toLong()
         return aligned.coerceAtLeast(0L)
     }
+
+    /**
+     * Smooth phase correction. Positive wrapped error means the target deck
+     * is ahead of the master and should slow down; the trim is capped at 2%.
+     */
+    fun phaseCorrection(previous: Float, targetPhase: Double, masterPhase: Double): Float {
+        if (!previous.isFinite() || !targetPhase.isFinite() || !masterPhase.isFinite()) {
+            return 1f
+        }
+        var phaseError = targetPhase - masterPhase
+        if (phaseError > 0.5) phaseError -= 1.0
+        if (phaseError < -0.5) phaseError += 1.0
+        val desired = (1.0 - phaseError * 0.08).coerceIn(0.98, 1.02).toFloat()
+        return (previous * 0.85f + desired * 0.15f).coerceIn(0.98f, 1.02f)
+    }
 }
