@@ -11,8 +11,8 @@ android {
         applicationId = "com.djfulanipro"
         minSdk = 29
         targetSdk = 35
-        versionCode = 7
-        versionName = "0.7.0"
+        versionCode = 8
+        versionName = "0.8.0"
         ndk { abiFilters += listOf("arm64-v8a") }
         externalNativeBuild {
             cmake {
@@ -36,6 +36,7 @@ dependencies {
     implementation("androidx.media3:media3-exoplayer:1.11.1")
     implementation("androidx.media3:media3-ui:1.11.1")
     implementation("androidx.documentfile:documentfile:1.0.1")
+    implementation("io.github.adrielggmotion.beatweave:learned-beats:0.10.0")
     implementation("com.google.oboe:oboe:1.11.0")
     testImplementation("junit:junit:4.13.2")
 }
