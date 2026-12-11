@@ -1460,6 +1460,20 @@ class MainActivity : Activity() {
         return "%d:%02d".format(seconds / 60L, seconds % 60L)
     }
 
+    override fun onPause() {
+        // The system document picker runs in another activity. Stop the 10 Hz
+        // UI polling/phase controller while it is visible so folder navigation
+        // is not competing with waveform updates and sync calculations.
+        mainHandler.removeCallbacks(progressTask)
+        super.onPause()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        mainHandler.removeCallbacks(progressTask)
+        mainHandler.post(progressTask)
+    }
+
     override fun onDestroy() {
         mainHandler.removeCallbacks(progressTask)
         decks.forEachIndexed { index, deck ->
