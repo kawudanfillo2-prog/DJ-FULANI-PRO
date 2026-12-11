@@ -113,6 +113,7 @@ class MainActivity : Activity() {
     private var masterGain = 0.9f
     private var crossfader = 0.5f
     private var pendingDeck = -1
+    private val browserPrefs by lazy { getSharedPreferences("dj_fulani_browser", MODE_PRIVATE) }
     private var mixRecorder: MixRecorder? = null
     private val deckViews = ArrayList<View>(4)
     private var pageHost: LinearLayout? = null
