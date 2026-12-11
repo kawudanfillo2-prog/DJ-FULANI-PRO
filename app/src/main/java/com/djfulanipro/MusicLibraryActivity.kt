@@ -201,6 +201,7 @@ class MusicLibraryActivity : Activity() {
                 setOnClickListener {
                     activeTab = tab
                     detailTitle = null
+                    libraryCollection = null
                     detailTracks = emptyList()
                     detailType = ""
                     render()
@@ -413,6 +414,11 @@ class MusicLibraryActivity : Activity() {
         val query = if (searchOpen) searchBox.text.toString().trim().lowercase() else ""
         when {
             detailTitle != null -> renderTracks(detailTracks.filter { matches(it, query) })
+            libraryCollection != null -> when (libraryCollection) {
+                "ARTISTS" -> showArtists()
+                "ALBUMS" -> showAlbums()
+                "GENRES" -> showGenres()
+            }
             activeTab == "Library" -> renderLibrary(query)
             activeTab == "Songs" -> renderSongs(query)
             activeTab == "Playlists" -> renderPlaylists(query)
