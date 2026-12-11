@@ -9,6 +9,7 @@ on:
     branches:
       - main
       - fix/sync-network-permissions
+      - 'feature/**'
   pull_request:
     branches:
       - main
