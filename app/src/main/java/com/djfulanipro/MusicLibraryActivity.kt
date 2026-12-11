@@ -249,6 +249,23 @@ class MusicLibraryActivity : Activity() {
         }
     }
 
+    @Deprecated("Use the in-app library back control")
+    override fun onBackPressed() {
+        when {
+            detailTitle != null -> {
+                detailTitle = null
+                detailTracks = emptyList()
+                detailType = ""
+                render()
+            }
+            libraryCollection != null -> {
+                libraryCollection = null
+                render()
+            }
+            else -> super.onBackPressed()
+        }
+    }
+
     private fun requestMediaAccess() {
         val needed = mutableListOf<String>()
         if (Build.VERSION.SDK_INT >= 33) {
