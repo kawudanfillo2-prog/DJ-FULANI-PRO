@@ -53,7 +53,10 @@ internal object TempoSyncMath {
         var phaseError = targetPhase - masterPhase
         if (phaseError > 0.5) phaseError -= 1.0
         if (phaseError < -0.5) phaseError += 1.0
-        val desired = (1.0 - phaseError * 0.08).coerceIn(0.98, 1.02).toFloat()
-        return (previous * 0.85f + desired * 0.15f).coerceIn(0.98f, 1.02f)
+        // Ignore sub-frame noise around exact alignment, but recover more
+        // decisively from audible phase offsets before they accumulate.
+        if (kotlin.math.abs(phaseError) < 0.005) phaseError = 0.0
+        val desired = (1.0 - phaseError * 0.12).coerceIn(0.98, 1.02).toFloat()
+        return (previous * 0.75f + desired * 0.25f).coerceIn(0.98f, 1.02f)
     }
 }
