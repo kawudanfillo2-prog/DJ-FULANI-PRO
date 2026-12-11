@@ -43,6 +43,7 @@ class MainActivity : ComponentActivity() {
         var audioBusy by remember { mutableStateOf(false) }
         var isError by remember { mutableStateOf(false) }
         var audioStatus by remember { mutableStateOf("Local decks are stopped.") }
+        var crossfader by remember { mutableFloatStateOf(0f) }
         val scope = rememberCoroutineScope()
         val audioEngine = remember { runCatching { NativeAudioEngine() }.getOrNull() }
         DisposableEffect(audioEngine) { onDispose { runCatching { audioEngine?.close() } } }
@@ -110,6 +111,21 @@ class MainActivity : ComponentActivity() {
                     colors = ButtonDefaults.buttonColors(containerColor = BeatAmber)) { Text("LOAD + PLAY BEAT") }
                 OutlinedButton(onClick = { audioEngine?.stop(NativeAudioEngine.BEAT_DECK); audioStatus = "Beat deck stopped." },
                     enabled = audioEngine != null) { Text("STOP") }
+            }
+            Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF263238))) {
+                Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("CROSSFADER", color = Color.White, style = MaterialTheme.typography.titleSmall)
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text("SONG", color = SongCyan)
+                        Text("BEAT", color = BeatAmber)
+                    }
+                    Slider(value = crossfader, onValueChange = { value ->
+                        crossfader = value
+                        audioEngine?.setCrossfader(value)
+                    }, valueRange = 0f..1f, enabled = audioEngine != null)
+                    Text(if (crossfader < 0.05f) "Song deck" else if (crossfader > 0.95f) "Beat deck" else "Both decks",
+                        color = Color.White, style = MaterialTheme.typography.bodySmall)
+                }
             }
             Card(colors = CardDefaults.cardColors(containerColor = AiPurple.copy(alpha = .07f))) {
                 Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
