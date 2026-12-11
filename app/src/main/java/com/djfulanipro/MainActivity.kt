@@ -1374,6 +1374,21 @@ class MainActivity : Activity() {
     @Deprecated("Uses the platform document picker for broad Android compatibility")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == REQUEST_BROWSER_TREE) {
+            if (resultCode != RESULT_OK) return
+            val treeUri = data?.data ?: return
+            val flags = data.flags and (Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+            try {
+                contentResolver.takePersistableUriPermission(treeUri, flags)
+                browserPrefs.edit().putString(KEY_BROWSER_ROOT, treeUri.toString()).apply()
+                val root = DocumentFile.fromTreeUri(this, treeUri)
+                if (root != null) showInAppFolder(root, root, emptyList())
+                else toast("Could not open the selected folder.")
+            } catch (_: Exception) {
+                toast("Folder permission could not be saved. Please choose the folder again.")
+            }
+            return
+        }
         if (requestCode == REQUEST_RECORD_OUTPUT) {
             if (resultCode != RESULT_OK) return
             val recordUri = data?.data ?: return
@@ -1940,5 +1955,7 @@ class MainActivity : Activity() {
         private const val REQUEST_DECK_MEDIA = 4102
         private const val REQUEST_SAMPLER_BASE = 4200
         private const val REQUEST_RECORD_OUTPUT = 4300
+        private const val REQUEST_BROWSER_TREE = 4400
+        private const val KEY_BROWSER_ROOT = "music_root_tree_uri"
     }
 }
