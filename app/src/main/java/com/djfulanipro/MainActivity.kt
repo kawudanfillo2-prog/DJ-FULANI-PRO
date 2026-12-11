@@ -355,7 +355,7 @@ class MainActivity : Activity() {
         val holder = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER
         }
-        holder.addView(label(if (index == 0) "A" else "B", 9f, accent).apply {
+        holder.addView(label(if (index == 0) "A VOL" else "B VOL", 9f, accent).apply {
             gravity = Gravity.CENTER; typeface = Typeface.DEFAULT_BOLD
         })
         val fader = VerticalFaderView(this, accent, 100,
@@ -1471,6 +1471,7 @@ class MainActivity : Activity() {
         deck.durationMs = 0L
         deck.loopEnabled = false
         deck.syncEnabled = false
+        deck.syncButton.text = "SYNC"
         deck.syncCorrection = 1f
         deck.bpm = 0f
         deck.beatTimesMs = longArrayOf()
@@ -1574,7 +1575,7 @@ class MainActivity : Activity() {
             return
         }
         val token = ++deck.analysisToken
-        deck.status.text = "ANALYZING TEMPO…"
+        deck.status.text = "AI BEAT / DOWNBEAT ANALYSIS…"
         Thread {
             val result = try { BeatThisBpmAnalyzer.analyze(this, uri) } catch (_: Throwable) { null }
                 ?: BpmAnalyzer.analyze(this, uri)
