@@ -980,8 +980,8 @@ class MainActivity : Activity() {
             }
         }
         pitchPanel.addView(pitchFader, LinearLayout.LayoutParams(dp(45), 0, 1f))
-        pitchPanel.addView(consoleButton("SYNC", accent) { syncDeck(index) }.apply { textSize = 8f },
-            LinearLayout.LayoutParams(-1, dp(32)))
+        val syncButton = consoleButton("SYNC", accent) { syncDeck(index) }.apply { textSize = 8f }
+        pitchPanel.addView(syncButton, LinearLayout.LayoutParams(-1, dp(32)))
 
         if (isLeft) {
             jogArea.addView(pitchPanel, LinearLayout.LayoutParams(dp(51), -1))
@@ -1011,7 +1011,7 @@ class MainActivity : Activity() {
 
         val deck = DeckUi(
             player = player, videoView = videoView, title = title, status = status,
-            bpmButton = bpmButton, masterButton = masterButton, playButton = play,
+            bpmButton = bpmButton, masterButton = masterButton, syncButton = syncButton, playButton = play,
             seek = seek, waveform = waveform, turntable = turntable, isMaster = index == 0
         )
         if (sessionId > 0) createDeckEffects(deck, sessionId)
