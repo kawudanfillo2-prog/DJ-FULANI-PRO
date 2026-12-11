@@ -1,7 +1,6 @@
 package com.djfulanipro
 
 import android.app.Activity
-import android.app.ActivityManager
 import android.content.ContentValues
 import android.content.Intent
 import android.graphics.Color
