@@ -93,7 +93,12 @@ def propose_alignment(song_beats, beat_beats, song_bpm, beat_bpm, max_stretch_pe
             return 0.0
         normalized = [v / period for v in intervals]
         errors = [abs(v - round(v)) for v in normalized]
-        return max(0.0, 1.0 - min(1.0, sum(errors) / len(errors) * 2.0))
+        # A beat interval should be close to an integer number of grid periods.
+        # A short gap (e.g. 0.2 s on a 120 BPM grid) must not pass merely
+        # because its phase happens to wrap near zero.
+        inlier_ratio = sum(error <= 0.18 for error in errors) / len(errors)
+        mean_error = sum(errors) / len(errors)
+        return max(0.0, min(1.0, inlier_ratio * (1.0 - min(1.0, mean_error))))
 
     confidence *= math.sqrt(interval_regularity(song_beats) * interval_regularity(beat_beats))
     confidence = round(max(0.0, min(1.0, confidence)), 3)
