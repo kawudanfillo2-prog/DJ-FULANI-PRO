@@ -166,7 +166,7 @@ class MainActivity : Activity() {
                     if (deck.audioMode) seekAudioDeck(index, deck.loopStartMs, true)
                     else deck.player.seekTo(deck.loopStartMs)
                 }
-                if (playing) deck.playButton.text = "Ⅱ\\nPAUSE"
+                if (playing) deck.playButton.text = "Ⅱ\nPAUSE"
             }
             maintainSyncLock()
             mainHandler.postDelayed(this, 100)
@@ -364,7 +364,7 @@ class MainActivity : Activity() {
     }
 
     private fun createLedMeter(): View = TextView(this).apply {
-        text = "▮\\n▮\\n▮\\n▮\\n▮\\n▮\\n▮\\n▮"
+        text = "▮\n▮\n▮\n▮\n▮\n▮\n▮\n▮"
         textSize = 11f; setTextColor(Color.rgb(36, 225, 95))
         gravity = Gravity.CENTER; typeface = Typeface.DEFAULT_BOLD
     }
@@ -394,7 +394,7 @@ class MainActivity : Activity() {
             setBackgroundColor(Color.rgb(11, 18, 29))
         }
         fun tile(icon: String, title: String, accent: Int = Color.rgb(65, 83, 108),
-                  action: () -> Unit): Button = consoleButton("$icon\\n$title", accent, action).apply {
+                  action: () -> Unit): Button = consoleButton("$icon\n$title", accent, action).apply {
             textSize = 8f; minHeight = dp(62); maxLines = 3
             setPadding(dp(1), dp(1), dp(1), dp(1))
             background = GradientDrawable().apply {
@@ -407,7 +407,7 @@ class MainActivity : Activity() {
             tile("▦", "SAMPLER") { showSamplerDialog() },
             tile("▥", "EFFECTS") { showEffectsDialog() },
             tile("⚒", "TOOLS") { showVirtualToolsDialog() },
-            tile("⌃", "MORE\\nCONTROLS", BLUE) { showMoreControlsDialog() },
+            tile("⌃", "MORE\nCONTROLS", BLUE) { showMoreControlsDialog() },
             tile("▱", "BROWSER") { showBrowserDialog() },
             tile("●", "RECORD", RED) { toggleRecording() },
             tile("⚙", "SETTINGS") { showSettingsDialog() },
@@ -989,7 +989,7 @@ class MainActivity : Activity() {
         }
         panel.addView(jogArea, LinearLayout.LayoutParams(-1, 0, 1f))
 
-        val play = consoleButton("▶\\nPLAY", accent) { toggleDeck(index) }.apply {
+        val play = consoleButton("▶\nPLAY", accent) { toggleDeck(index) }.apply {
             textSize = 10f; minHeight = dp(46)
         }
         val cueButton = consoleButton("CUE", Color.rgb(96, 111, 132)) { returnToCue(index) }
@@ -1032,20 +1032,20 @@ class MainActivity : Activity() {
                     Player.STATE_READY -> {
                         if (!deck.audioMode) deck.loaded = player.currentMediaItem != null
                         if (!deck.audioMode && deck.loaded) {
-                            deck.playButton.text = if (player.isPlaying) "Ⅱ\\nPAUSE" else "▶\\nPLAY"
+                            deck.playButton.text = if (player.isPlaying) "Ⅱ\nPAUSE" else "▶\nPLAY"
                             deck.status.text = "READY • ${formatTime(player.duration)}"
                         }
                         applyDeckVolumes()
                     }
-                    Player.STATE_ENDED -> { deck.playButton.text = "▶\\nPLAY"; deck.status.text = "FINISHED" }
+                    Player.STATE_ENDED -> { deck.playButton.text = "▶\nPLAY"; deck.status.text = "FINISHED" }
                     Player.STATE_IDLE -> if (!deck.loaded) deck.status.text = "READY • LOAD TRACK"
                 }
             }
             override fun onIsPlayingChanged(isPlaying: Boolean) {
-                deck.playButton.text = if (isPlaying) "Ⅱ\\nPAUSE" else "▶\\nPLAY"
+                deck.playButton.text = if (isPlaying) "Ⅱ\nPAUSE" else "▶\nPLAY"
             }
             override fun onPlayerError(error: PlaybackException) {
-                deck.loaded = false; deck.playButton.text = "▶\\nPLAY"
+                deck.loaded = false; deck.playButton.text = "▶\nPLAY"
                 deck.status.text = "FORMAT / DECODER ERROR"
                 Toast.makeText(this@MainActivity,
                     "This file format may not be supported by this phone.", Toast.LENGTH_LONG).show()
@@ -1387,7 +1387,7 @@ class MainActivity : Activity() {
                     runOnUiThread {
                         deck.durationMs = duration
                         deck.loaded = true
-                        deck.playButton.text = "▶\\nPLAY"
+                        deck.playButton.text = "▶\nPLAY"
                         deck.status.text = "PCM DECK READY • SHARED CLOCK"
                         if (duration > 0L) deck.seek.max =
                             duration.coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
@@ -1503,7 +1503,7 @@ class MainActivity : Activity() {
             deck.audioPlaying = !deck.audioPlaying
             NativeAudioBridge.nativeSetDeckPlaying(index, deck.audioPlaying)
             deck.status.text = if (deck.audioPlaying) "PLAYING • SHARED MIXER" else "PAUSED"
-            deck.playButton.text = if (deck.audioPlaying) "Ⅱ\\nPAUSE" else "▶\\nPLAY"
+            deck.playButton.text = if (deck.audioPlaying) "Ⅱ\nPAUSE" else "▶\nPLAY"
             return
         }
         if (deck.player.playbackState != Player.STATE_READY) {
@@ -1517,7 +1517,7 @@ class MainActivity : Activity() {
         } else {
             deck.player.play()
             deck.status.text = "PLAYING"
-            deck.playButton.text = "Ⅱ\\nPAUSE"
+            deck.playButton.text = "Ⅱ\nPAUSE"
         }
     }
 
