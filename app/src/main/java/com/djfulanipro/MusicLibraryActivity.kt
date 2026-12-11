@@ -122,6 +122,9 @@ class MusicLibraryActivity : Activity() {
                 detailTracks = emptyList()
                 detailType = ""
                 render()
+            } else if (libraryCollection != null) {
+                libraryCollection = null
+                render()
             } else finish()
         }, LinearLayout.LayoutParams(dp(42), dp(56)))
         titleView = text("Library", 19f, Color.WHITE, true)
