@@ -24,6 +24,16 @@ jobs:
           git clone --depth 1 https://github.com/jPaauwe/demucs-android.git third_party/demucs-android
           git -C third_party/demucs-android checkout f4bc42b6c209beea2aa4a04d37c75cd06b0c90d2
           git -C third_party/demucs-android submodule update --init --recursive --depth 1
+      - name: Fetch and verify Beat This! final0 AI beat/downbeat model
+        run: |
+          curl -fL --retry 3 --retry-delay 2 \
+            -o BeatWeave-models.zip \
+            https://github.com/adrielGGmotion/BeatWeave/releases/download/v0.11.0/BeatWeave-models-0.11.0.zip
+          unzip -q BeatWeave-models.zip
+          test -f learned-beats/models/beat-this-final0.onnx
+          echo "c8293b7b787e73b40ad5e899624dbe08763268031543ef7ebcab53f8e78da66f  learned-beats/models/beat-this-final0.onnx" | sha256sum -c -
+          mkdir -p app/src/main/assets
+          cp learned-beats/models/beat-this-final0.onnx app/src/main/assets/beat-this-final0.onnx
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
         with:
