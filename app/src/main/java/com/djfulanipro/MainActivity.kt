@@ -846,21 +846,14 @@ class MainActivity : Activity() {
                 if (nowPlayingDeckIndex in decks.indices) {
                     val d = decks[nowPlayingDeckIndex]
                     d.dragging = false
+                    val target = bar?.progress?.toLong() ?: 0L
                     if (d.loaded) {
-                        if (d.audioMode) seekAudioDeck(nowPlayingDeckIndex, d.seek.progress.toLong(), d.audioPlaying)
-                        else d.player.seekTo(d.seek.progress.toLong())
+                        if (d.audioMode) seekAudioDeck(nowPlayingDeckIndex, target, d.audioPlaying)
+                        else d.player.seekTo(target)
                     }
                 }
             }
-            override fun onProgressChanged(bar: SeekBar?, progress: Int, fromUser: Boolean) {
-                if (fromUser && nowPlayingDeckIndex in decks.indices) {
-                    val d = decks[nowPlayingDeckIndex]
-                    if (d.loaded) {
-                        if (d.audioMode) seekAudioDeck(nowPlayingDeckIndex, progress.toLong(), d.audioPlaying)
-                        else d.player.seekTo(progress.toLong())
-                    }
-                }
-            }
+            override fun onProgressChanged(bar: SeekBar?, progress: Int, fromUser: Boolean) { }
         })
         playing.addView(nowInfo, LinearLayout.LayoutParams(0, dp(44), 1f))
         nowPlayingClock = label("--:-- / --:--", 8f, Color.LTGRAY).apply {
