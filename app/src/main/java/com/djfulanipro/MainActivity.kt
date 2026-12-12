@@ -245,20 +245,41 @@ class MainActivity : Activity() {
         val bar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(5), 0, dp(5), 0)
-            setBackgroundColor(Color.rgb(5, 10, 20))
+            setPadding(dp(6), 0, dp(6), 0)
+            setBackgroundColor(Color.rgb(4, 8, 17))
         }
-        bar.addView(label("☰", 22f, Color.LTGRAY), LinearLayout.LayoutParams(dp(42), dp(42)))
-        bar.addView(LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            addView(label("DJ FULANI PRO", 17f, Color.WHITE))
-            addView(label("PRO DJ WORKSTATION", 7f, Color.rgb(50, 190, 255)))
-        }, LinearLayout.LayoutParams(0, dp(42), 1f))
-        bar.addView(button("♛ PRO") { toast("DJ FULANI PRO • Professional DJ workstation") })
-        bar.addView(button("◖))") { toast("Connect headphones to monitor the mix.") })
-        bar.addView(label("● 00:00:00", 10f, Color.WHITE))
-        bar.addView(button("▮▮") { toast("Waveform display is shown across the top.") })
-        bar.addView(button("⚙") { showDashboardSettings() })
+        bar.addView(dashboardButton("☰", Color.rgb(55, 70, 96)) {
+            showDashboardSettings()
+        }, LinearLayout.LayoutParams(dp(42), dp(38)))
+        val brand = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        brand.addView(label("DJ Studio ", 17f, Color.WHITE))
+        brand.addView(label("NextGen", 17f, Color.rgb(132, 105, 255)))
+        bar.addView(brand, LinearLayout.LayoutParams(0, dp(40), 1f))
+        bar.addView(dashboardButton("♛ PRO", Color.rgb(215, 177, 38)) {
+            toast("DJ FULANI PRO • Professional DJ workstation")
+        })
+        bar.addView(dashboardButton("♫", Color.rgb(100, 135, 205)) {
+            toast("Headphone monitoring is ready when headphones are connected.")
+        })
+        bar.addView(label("● 00:00:00", 11f, Color.WHITE).apply {
+            setTextColor(Color.rgb(255, 55, 68))
+            gravity = Gravity.CENTER
+            setPadding(dp(5), 0, dp(5), 0)
+        })
+        bar.addView(dashboardButton("▮▮", Color.rgb(0, 174, 255)) {
+            toast("Both deck waveforms are displayed below the header.")
+        })
+        bar.addView(dashboardButton("⚙", Color.rgb(65, 78, 102)) {
+            showDashboardSettings()
+        })
+        bar.addView(dashboardButton("⛶", Color.rgb(65, 78, 102)) {
+            window.decorView.systemUiVisibility =
+                View.SYSTEM_UI_FLAG_FULLSCREEN or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or
+                View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY or View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+        })
         return bar
     }
 
