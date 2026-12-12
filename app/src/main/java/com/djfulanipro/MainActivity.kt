@@ -1095,6 +1095,27 @@ class MainActivity : Activity() {
         return panel
     }
 
+    private fun openDeckPicker(index: Int) {
+        if (index !in 0..3) return
+        pendingDeck = index
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "audio/*"
+            putExtra(Intent.EXTRA_MIME_TYPES, arrayOf("audio/*", "video/*"))
+        }
+        startActivityForResult(intent, REQUEST_DECK_MEDIA)
+    }
+
+    private fun simpleSeek(onProgress: (Int) -> Unit): SeekBar.OnSeekBarChangeListener {
+        return object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(bar: SeekBar?, progress: Int, fromUser: Boolean) {
+                if (fromUser) onProgress(progress)
+            }
+            override fun onStartTrackingTouch(bar: SeekBar?) { }
+            override fun onStopTrackingTouch(bar: SeekBar?) { }
+        }
+    }
+
     private fun openSamplerPicker(padIndex: Int) {
         val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
             addCategory(Intent.CATEGORY_OPENABLE)
