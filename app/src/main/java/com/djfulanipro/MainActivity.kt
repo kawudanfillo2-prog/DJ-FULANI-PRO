@@ -713,16 +713,34 @@ class MainActivity : Activity() {
     private fun createEffectsPanel(): View {
         val panel = studioPanel(Color.rgb(12, 17, 29))
         panel.addView(label("Effects", 13f, Color.WHITE))
-        panel.addView(studioButton("ECHO  •  DECK A", Color.rgb(175, 65, 255)) { toggleReverb(0) },
-            LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(34))
-                .apply { bottomMargin = dp(3) })
-        panel.addView(studioButton("REVERB  •  DECK B", Color.rgb(175, 65, 255)) { toggleReverb(1) },
-            LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(34))
-                .apply { bottomMargin = dp(3) })
-        panel.addView(studioButton("BASS BOOST A", Color.rgb(0, 190, 255)) { toggleBassBoost(0) },
-            LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(34))
-                .apply { bottomMargin = dp(3) })
-        panel.addView(studioButton("BASS BOOST B", Color.rgb(255, 65, 185)) { toggleBassBoost(1) })
+        val content = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        val effectItems = listOf("Echo", "Reverb", "Flanger", "Phaser", "Filter")
+        effectItems.forEach { effect ->
+            list.addView(studioButton(effect, Color.rgb(155, 61, 238)) {
+                when (effect) {
+                    "Echo" -> toggleReverb(0)
+                    "Reverb" -> toggleReverb(1)
+                    "Filter" -> toast("Use the Filter / HIGH EQ control beside Master.")
+                    else -> toast("$effect audio processing is not implemented yet.")
+                }
+            }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(27))
+                .apply { bottomMargin = dp(2) })
+        }
+        content.addView(list, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        content.addView(NeonKnobView(this, "WET / DRY", Color.rgb(0, 190, 255), 0.7f) { value ->
+            val target = decks.getOrNull(1)
+            if (target != null && !target.audioMode && target.reverbEnabled && target.reverb != null) {
+                try {
+                    target.player.setAuxEffectInfo(AuxEffectInfo(target.reverb.id, value))
+                } catch (_: Exception) { }
+            }
+        }, LinearLayout.LayoutParams(dp(78), dp(118)))
+        panel.addView(content)
+        panel.addView(label("Beat effect controls", 8f, Color.LTGRAY))
         return panel
     }
 
