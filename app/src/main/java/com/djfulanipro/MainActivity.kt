@@ -235,6 +235,14 @@ class MainActivity : Activity() {
         }
     }
 
+    private fun showDashboardSettings() {
+        AlertDialog.Builder(this)
+            .setTitle("DJ FULANI PRO")
+            .setMessage("The new DJ Studio dashboard is active. More settings controls will be added here.")
+            .setPositiveButton("OK", null)
+            .show()
+    }
+
     private fun createDashboardHeader(): View {
         val bar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -251,8 +259,8 @@ class MainActivity : Activity() {
         bar.addView(button("♛ PRO") { showModeMenu() })
         bar.addView(button("◖))") { toast("Connect headphones to monitor the mix.") })
         bar.addView(label("● 00:00:00", 10f, Color.WHITE))
-        bar.addView(button("▮▮") { showPage("WAVEFORM") })
-        bar.addView(button("⚙") { showPage("SETTINGS") })
+        bar.addView(button("▮▮") { toast("Waveform display is shown across the top.") })
+        bar.addView(button("⚙") { showDashboardSettings() })
         return bar
     }
 
@@ -361,8 +369,8 @@ class MainActivity : Activity() {
         listOf("EQ", "FX", "SAMPLER", "LOOPS", "HOT CUES", "KEY", "AUTOMIX", "● REC").forEach { name ->
             row.addView(button(name) {
                 when (name) {
-                    "SAMPLER" -> showPage("SAMPLER")
-                    "HOT CUES" -> showPage("CUE")
+                    "SAMPLER" -> toast("Use the sampler pads in the lower panel.")
+                    "HOT CUES" -> toast("Hot cue controls are available from each deck.")
                     "● REC" -> toggleRecording()
                     "AUTOMIX" -> toast("Automix is not available yet.")
                     else -> toast("$name controls are available in the lower performance panel.")
@@ -416,7 +424,7 @@ class MainActivity : Activity() {
         listOf("♫\nLIBRARY", "☷\nPLAYLIST", "▤\nCRATES", "◉\nAUTO DJ", "⚙\nSETTINGS").forEach { item ->
             bar.addView(button(item) {
                 when (item.substringAfter("\n")) {
-                    "SETTINGS" -> showPage("SETTINGS")
+                    "SETTINGS" -> showDashboardSettings()
                     "AUTO DJ" -> toast("Auto DJ is not available yet.")
                     else -> toast("${item.substringAfter("\n")} selected.")
                 }
