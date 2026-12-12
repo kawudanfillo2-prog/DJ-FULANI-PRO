@@ -106,6 +106,9 @@ class MainActivity : Activity() {
     private val deckViews = ArrayList<View>(4)
     private var recordButton: Button? = null
     private var dualWaveformView: DualWaveformView? = null
+    private var nowPlayingLabel: TextView? = null
+    private var nowPlayingClock: TextView? = null
+    private var nowPlayingProgress: SeekBar? = null
     private val sessionPrefs by lazy { getSharedPreferences("dj_fulani_session", MODE_PRIVATE) }
 
     private val progressTask = object : Runnable {
@@ -139,6 +142,26 @@ class MainActivity : Activity() {
                     else deck.player.seekTo(deck.loopStartMs)
                 }
                 if (playing) deck.playButton.text = "Ⅱ"
+            }
+            val activeIndex = decks.indexOfFirst { d ->
+                d.loaded && (if (d.audioMode) d.audioPlaying else d.player.isPlaying)
+            }.takeIf { it >= 0 } ?: decks.indexOfFirst { it.loaded }
+            if (activeIndex in decks.indices) {
+                val active = decks[activeIndex]
+                val duration = if (active.audioMode) active.durationMs else active.player.duration
+                val position = currentPositionMs(activeIndex)
+                nowPlayingLabel?.text = active.title.text
+                nowPlayingClock?.text = formatTime(position) + " / " + formatTime(duration)
+                nowPlayingProgress?.let { bar ->
+                    if (!bar.isPressed && duration > 0L) {
+                        bar.max = duration.coerceAtMost(Int.MAX_VALUE.toLong()).toInt().coerceAtLeast(1)
+                        bar.progress = position.coerceIn(0L, bar.max.toLong()).toInt()
+                    }
+                }
+            } else {
+                nowPlayingLabel?.text = "Good Music Vibes"
+                nowPlayingClock?.text = "--:-- / --:--"
+                nowPlayingProgress?.progress = 0
             }
             maintainSyncLock()
             mainHandler.postDelayed(this, 100)
@@ -768,15 +791,58 @@ class MainActivity : Activity() {
             setPadding(dp(2), dp(2), dp(2), dp(2))
             setBackgroundColor(Color.rgb(7, 12, 22))
         }
-        fun nav(text: String, action: () -> Unit) {
+        fun nav(text: String, weight: Float = 0.72f, action: () -> Unit) {
             bar.addView(studioButton(text, Color.rgb(64, 110, 160), action),
-                LinearLayout.LayoutParams(0, dp(46), 1f).apply {
+                LinearLayout.LayoutParams(0, dp(48), weight).apply {
                     setMargins(dp(1), 0, dp(1), 0)
                 })
         }
         nav("♫\nLibrary") { showLibraryDialog() }
         nav("☷\nPlaylist") { showPlaylistDialog() }
         nav("▤\nCrates") { showCratesDialog() }
+
+        val playing = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(5), dp(2), dp(5), dp(2))
+            background = GradientDrawable().apply {
+                setColor(Color.rgb(9, 17, 30))
+                cornerRadius = dp(6).toFloat()
+                setStroke(dp(1), Color.rgb(38, 63, 96))
+            }
+        }
+        val cover = TextView(this).apply {
+            text = "♫"
+            textSize = 22f
+            gravity = Gravity.CENTER
+            setTextColor(Color.WHITE)
+            background = GradientDrawable(
+                GradientDrawable.Orientation.TL_BR,
+                intArrayOf(Color.rgb(0, 145, 255), Color.rgb(126, 34, 186))
+            ).apply { cornerRadius = dp(5).toFloat() }
+        }
+        playing.addView(cover, LinearLayout.LayoutParams(dp(38), dp(38)))
+        val nowInfo = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(5), 0, dp(3), 0)
+        }
+        nowPlayingLabel = label("Good Music Vibes", 10f, Color.WHITE).apply {
+            maxLines = 1
+            isSingleLine = true
+        }
+        nowInfo.addView(nowPlayingLabel)
+        nowInfo.addView(label("DJ FULANI PRO", 8f, Color.LTGRAY))
+        nowPlayingProgress = SeekBar(this).apply { max = 1000; progress = 0 }
+        nowInfo.addView(nowPlayingProgress, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, dp(18)
+        ))
+        playing.addView(nowInfo, LinearLayout.LayoutParams(0, dp(44), 1f))
+        nowPlayingClock = label("--:-- / --:--", 8f, Color.LTGRAY).apply {
+            gravity = Gravity.CENTER
+        }
+        playing.addView(nowPlayingClock, LinearLayout.LayoutParams(dp(76), dp(40)))
+        bar.addView(playing, LinearLayout.LayoutParams(0, dp(48), 2.1f)
+            .apply { setMargins(dp(2), 0, dp(2), 0) })
         nav("Auto DJ") { toast("Auto DJ is planned; it is not active yet.") }
         nav("⚙\nSettings") { showSettingsDialog() }
         return bar
