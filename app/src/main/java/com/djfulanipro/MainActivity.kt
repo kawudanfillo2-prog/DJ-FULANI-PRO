@@ -140,7 +140,7 @@ class MainActivity : Activity() {
                     if (deck.audioMode) seekAudioDeck(index, deck.loopStartMs, true)
                     else deck.player.seekTo(deck.loopStartMs)
                 }
-                if (playing) deck.playButton.text = "PAUSE"
+                if (playing) deck.playButton.text = "Ⅱ"
             }
             maintainSyncLock()
             mainHandler.postDelayed(this, 100)
@@ -490,7 +490,10 @@ class MainActivity : Activity() {
             LinearLayout.LayoutParams(dp(70), dp(32)).apply { topMargin = dp(3) })
         pitchPanel.addView(studioButton("LOAD", accent) { openDeckPicker(index) },
             LinearLayout.LayoutParams(dp(70), dp(32)).apply { topMargin = dp(3) })
-        pitchPanel.addView(studioButton("MASTER", accent) { setMasterDeck(index) },
+        val masterBtn = studioButton(if (index == 0) "MASTER" else "SET MASTER", accent) {
+            setMasterDeck(index)
+        }
+        pitchPanel.addView(masterBtn,
             LinearLayout.LayoutParams(dp(70), dp(32)).apply { topMargin = dp(3) })
         performance.addView(pitchPanel)
         panel.addView(performance)
@@ -505,7 +508,7 @@ class MainActivity : Activity() {
             title = title,
             status = status,
             bpmButton = bpmButton,
-            masterButton = bpmButton,
+            masterButton = masterBtn,
             playButton = play,
             seek = seek,
             waveform = WaveformView(this),
@@ -1120,7 +1123,7 @@ class MainActivity : Activity() {
                     runOnUiThread {
                         deck.durationMs = duration
                         deck.loaded = true
-                        deck.playButton.text = "PLAY"
+                        deck.playButton.text = "▶"
                         deck.status.text = "PCM DECK READY • SHARED CLOCK"
                         if (duration > 0L) deck.seek.max =
                             duration.coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
