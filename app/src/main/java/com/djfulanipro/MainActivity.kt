@@ -107,6 +107,7 @@ class MainActivity : Activity() {
     private var recordButton: Button? = null
     private var dualWaveformView: DualWaveformView? = null
     private var activePage = "CLASSIC"
+    private var filterModeLabel = "LOW PASS"
 
     private val progressTask = object : Runnable {
         override fun run() {
@@ -184,26 +185,29 @@ class MainActivity : Activity() {
 
     private fun buildConsole() {
         deckViews.clear()
-        // Keep the existing playback/audio objects, but do not attach the legacy
-        // tabbed/scrolling deck pages to the application window.
+        // The launcher now renders only the new DJ Studio workstation.
+        // The legacy deck objects are retained solely as audio/player state holders.
         for (index in 0..3) deckViews.add(createDeck(index))
 
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(4), dp(3), dp(4), dp(3))
+            setPadding(dp(2), dp(2), dp(2), dp(2))
             setBackgroundColor(Color.rgb(3, 7, 15))
         }
-        root.addView(createDashboardHeader())
+        root.addView(createDashboardHeader(), LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, dp(42)))
         root.addView(createDashboardWaveforms(), LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT, dp(62)))
         val decksRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
         }
-        decksRow.addView(createDashboardDeck(0), LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f))
-        decksRow.addView(createDashboardMixer(), LinearLayout.LayoutParams(dp(184),
-            LinearLayout.LayoutParams.MATCH_PARENT))
-        decksRow.addView(createDashboardDeck(1), LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f))
+        decksRow.addView(createDashboardDeck(0), LinearLayout.LayoutParams(
+            0, LinearLayout.LayoutParams.MATCH_PARENT, 1f))
+        decksRow.addView(createDashboardMixer(), LinearLayout.LayoutParams(
+            dp(210), LinearLayout.LayoutParams.MATCH_PARENT))
+        decksRow.addView(createDashboardDeck(1), LinearLayout.LayoutParams(
+            0, LinearLayout.LayoutParams.MATCH_PARENT, 1f))
         root.addView(decksRow, LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT, 0, 1.55f))
         root.addView(createDashboardToolTabs(), LinearLayout.LayoutParams(
@@ -272,85 +276,178 @@ class MainActivity : Activity() {
         (view.parent as? android.view.ViewGroup)?.removeView(view)
     }
 
+    private fun dashboardButton(text: String, accent: Int, action: () -> Unit): Button =
+        Button(this).apply {
+            this.text = text
+            isAllCaps = false
+            textSize = 9f
+            minHeight = dp(30)
+            minimumHeight = dp(30)
+            setPadding(dp(3), 0, dp(3), 0)
+            setTextColor(Color.WHITE)
+            background = GradientDrawable(
+                GradientDrawable.Orientation.TOP_BOTTOM,
+                intArrayOf(Color.rgb(26, 39, 58), Color.rgb(10, 17, 29))
+            ).apply {
+                cornerRadius = dp(7).toFloat()
+                setStroke(dp(1), accent)
+            }
+            setOnClickListener { action() }
+        }
+
     private fun createDashboardDeck(index: Int): View {
         val deck = decks[index]
-        val accent = if (index == 0) Color.rgb(0, 174, 255) else Color.rgb(239, 25, 171)
+        val accent = if (index == 0) Color.rgb(0, 184, 255) else Color.rgb(239, 25, 171)
         val panel = dashboardPanel()
         val meta = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
         }
-        meta.addView(label(if (index == 0) "DECK A" else "DECK B", 11f, accent),
-            LinearLayout.LayoutParams(dp(55), dp(28)))
+        val cover = TextView(this).apply {
+            text = if (index == 0) "♫" else "◖))"
+            textSize = 21f
+            gravity = Gravity.CENTER
+            setTextColor(Color.WHITE)
+            background = GradientDrawable(
+                GradientDrawable.Orientation.TL_BR,
+                intArrayOf(accent, Color.rgb(23, 14, 50))
+            ).apply { cornerRadius = dp(6).toFloat() }
+        }
+        meta.addView(cover, LinearLayout.LayoutParams(dp(42), dp(42)))
+        val info = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
         detachDashboardView(deck.title)
-        meta.addView(deck.title.apply { textSize = 11f; maxLines = 1 },
-            LinearLayout.LayoutParams(0, dp(28), 1f))
-        meta.addView(button("LOAD") { openDeckPicker(index) })
-        panel.addView(meta)
+        deck.title.textSize = 12f
+        deck.title.maxLines = 1
+        info.addView(deck.title, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, dp(22)))
         detachDashboardView(deck.status)
-        panel.addView(deck.status.apply { textSize = 8f }, LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.MATCH_PARENT, dp(20)))
+        deck.status.textSize = 8f
+        info.addView(deck.status, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, dp(16)))
+        meta.addView(info, LinearLayout.LayoutParams(0,
+            LinearLayout.LayoutParams.MATCH_PARENT, 1f).apply {
+            leftMargin = dp(6)
+            rightMargin = dp(4)
+        })
+        val bpm = TextView(this).apply {
+            text = if (deck.bpm > 0f) "%.1f\nBPM".format(deck.bpm) else "--.-\nBPM"
+            textSize = 12f
+            gravity = Gravity.CENTER
+            setTextColor(accent)
+            setTypeface(typeface, android.graphics.Typeface.BOLD)
+        }
+        meta.addView(bpm, LinearLayout.LayoutParams(dp(52), dp(42)))
+        meta.addView(dashboardButton("LOAD", accent) { openDeckPicker(index) },
+            LinearLayout.LayoutParams(dp(54), dp(38)))
+        panel.addView(meta, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, dp(46)))
+
+        val controls = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+        }
+        val transport = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+        }
+        listOf("SYNC", "CUE", "▶ Ⅱ", "LOOP").forEachIndexed { actionIndex, caption ->
+            val action = when (actionIndex) {
+                0 -> ({ syncDeck(index) })
+                1 -> ({ returnToCue(index) })
+                2 -> ({ toggleDeck(index) })
+                else -> ({ toggleLoop(index) })
+            }
+            transport.addView(dashboardButton(caption, accent, action),
+                LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f).apply {
+                    setMargins(0, dp(2), dp(3), dp(2))
+                })
+        }
+        controls.addView(transport, LinearLayout.LayoutParams(dp(62),
+            LinearLayout.LayoutParams.MATCH_PARENT))
+
         detachDashboardView(deck.turntable)
-        panel.addView(deck.turntable, LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
-        panel.addView(label("BPM  %.1f".format(deck.bpm), 11f, accent))
-        val transport = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        transport.addView(button("SYNC") { syncDeck(index) }, LinearLayout.LayoutParams(0, dp(34), 1f))
-        transport.addView(button("CUE") { returnToCue(index) }, LinearLayout.LayoutParams(0, dp(34), 1f))
-        transport.addView(button("▶ / Ⅱ") { toggleDeck(index) }, LinearLayout.LayoutParams(0, dp(34), 1.2f))
-        transport.addView(button("LOOP") { toggleLoop(index) }, LinearLayout.LayoutParams(0, dp(34), 1f))
-        panel.addView(transport)
-        val pitch = SeekBar(this).apply { max = 160; progress = 80 }
-        pitch.setOnSeekBarChangeListener(simpleSeek {
-            deck.pitchPercent = (it - 80) / 10f
+        controls.addView(deck.turntable, LinearLayout.LayoutParams(0,
+            LinearLayout.LayoutParams.MATCH_PARENT, 1f).apply {
+            setMargins(dp(2), dp(3), dp(2), dp(3))
+        })
+
+        val pitchColumn = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+        }
+        pitchColumn.addView(label("+8%", 8f, Color.LTGRAY).apply { gravity = Gravity.CENTER })
+        val pitch = VerticalFaderView(this, accent, 0.5f) { value ->
+            deck.pitchPercent = (value - 0.5f) * 16f
             applyDeckSpeed(index)
-        })
-        panel.addView(label("PITCH", 8f, Color.LTGRAY))
-        panel.addView(pitch, LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.MATCH_PARENT, dp(24)))
-        panel.addView(button("AUTO BPM  •  HOT CUE") {
+        }
+        pitchColumn.addView(pitch, LinearLayout.LayoutParams(dp(32), 0, 1f))
+        pitchColumn.addView(label("-8%", 8f, Color.LTGRAY).apply { gravity = Gravity.CENTER })
+        controls.addView(pitchColumn, LinearLayout.LayoutParams(dp(42),
+            LinearLayout.LayoutParams.MATCH_PARENT))
+        panel.addView(controls, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
+
+        val footer = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        footer.addView(label("PITCH  %.1f%%".format(deck.pitchPercent), 8f, accent),
+            LinearLayout.LayoutParams(0, dp(23), 1f))
+        footer.addView(dashboardButton("AUTO BPM", accent) {
             if (deck.loaded) analyzeBpm(index) else toast("Load a track first.")
-        })
+        }, LinearLayout.LayoutParams(dp(88), dp(27)))
+        footer.addView(dashboardButton("HOT CUE", accent) {
+            if (deck.loaded) useHotCue(index, 0) else toast("Load a track first.")
+        }, LinearLayout.LayoutParams(dp(78), dp(27)))
+        panel.addView(footer)
         return panel
     }
 
     private fun createDashboardMixer(): View {
-        val panel = dashboardPanel().apply { gravity = Gravity.CENTER_HORIZONTAL }
+        val panel = dashboardPanel()
         panel.addView(label("MIXER", 12f, Color.WHITE))
-        val eqRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        val gainRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+        }
         for (index in 0..1) {
-            val side = LinearLayout(this).apply {
-                orientation = LinearLayout.VERTICAL
+            val accent = if (index == 0) Color.rgb(0, 184, 255) else Color.rgb(239, 25, 171)
+            val knob = RotaryKnobView(this, "GAIN", accent, decks[index].gain) { value ->
+                decks[index].gain = value
+                applyDeckVolumes()
+            }
+            gainRow.addView(knob, LinearLayout.LayoutParams(0, dp(42), 1f))
+        }
+        panel.addView(gainRow, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, dp(42)))
+
+        for (deckIndex in 0..1) {
+            val accent = if (deckIndex == 0) Color.rgb(0, 184, 255) else Color.rgb(239, 25, 171)
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER
             }
-            side.addView(label(if (index == 0) "A" else "B", 9f,
-                if (index == 0) Color.CYAN else Color.MAGENTA))
-            listOf("HIGH", "MID", "LOW").forEachIndexed { band, name ->
-                side.addView(label(name, 7f, Color.LTGRAY))
-                val seek = SeekBar(this).apply { max = 200; progress = 100 }
-                seek.setOnSeekBarChangeListener(simpleSeek { value ->
-                    setEqBand(index, when (band) { 0 -> 8000f; 1 -> 1000f; else -> 80f }, value)
-                })
-                side.addView(seek, LinearLayout.LayoutParams(dp(68), dp(34)))
+            listOf("HIGH", "MID", "LOW").forEachIndexed { band, caption ->
+                val frequency = when (band) { 0 -> 8000f; 1 -> 1000f; else -> 80f }
+                val knob = RotaryKnobView(this, caption, accent, 0.5f) { value ->
+                    setEqBand(deckIndex, frequency, (value * 200f).toInt())
+                }
+                row.addView(knob, LinearLayout.LayoutParams(0, dp(38), 1f))
             }
-            eqRow.addView(side, LinearLayout.LayoutParams(0,
-                LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+            panel.addView(row, LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(38)))
         }
-        panel.addView(eqRow)
-        panel.addView(label("CROSSFADER", 8f, Color.LTGRAY))
+        panel.addView(label("CROSS FADER     A  ◀────▶  B", 8f, Color.LTGRAY))
         val cross = SeekBar(this).apply { max = 100; progress = 50 }
         cross.setOnSeekBarChangeListener(simpleSeek {
             crossfader = it / 100f
             applyDeckVolumes()
         })
-        panel.addView(cross)
-        panel.addView(label("MASTER", 8f, Color.LTGRAY))
-        val master = SeekBar(this).apply { max = 100; progress = 90 }
-        master.setOnSeekBarChangeListener(simpleSeek {
-            masterGain = it / 100f
-            applyDeckVolumes()
-        })
-        panel.addView(master)
+        panel.addView(cross, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, dp(28)))
         return panel
     }
 
@@ -358,19 +455,25 @@ class MainActivity : Activity() {
         val row = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
-            setBackgroundColor(Color.rgb(12, 19, 32))
+            setBackgroundColor(Color.rgb(8, 14, 25))
         }
-        listOf("EQ", "FX", "SAMPLER", "LOOPS", "HOT CUES", "KEY", "AUTOMIX", "● REC").forEach { name ->
-            row.addView(button(name) {
+        listOf("EQ", "FX", "SAMPLER", "LOOPS", "HOT CUES", "KEY", "AUTOMIX", "● RECORD").forEach { name ->
+            val accent = when (name) {
+                "SAMPLER" -> Color.rgb(149, 46, 255)
+                "● RECORD" -> Color.rgb(239, 25, 70)
+                else -> Color.rgb(53, 76, 106)
+            }
+            row.addView(dashboardButton(name, accent) {
                 when (name) {
-                    "SAMPLER" -> toast("Use the sampler pads in the lower panel.")
-                    "HOT CUES" -> toast("Hot cue controls are available from each deck.")
-                    "● REC" -> toggleRecording()
+                    "● RECORD" -> toggleRecording()
+                    "SAMPLER" -> toast("Sampler pads are displayed below.")
+                    "HOT CUES" -> toast("Use HOT CUE on either deck.")
+                    "LOOPS" -> toast("Use LOOP on either deck.")
                     "AUTOMIX" -> toast("Automix is not available yet.")
-                    else -> toast("$name controls are available in the lower performance panel.")
+                    else -> toast("$name controls are displayed in the workstation.")
                 }
-            }, LinearLayout.LayoutParams(0, dp(34), 1f).apply {
-                setMargins(dp(1), 0, dp(1), 0)
+            }, LinearLayout.LayoutParams(0, dp(36), 1f).apply {
+                setMargins(dp(1), dp(1), dp(1), dp(1))
             })
         }
         return row
@@ -378,34 +481,80 @@ class MainActivity : Activity() {
 
     private fun createDashboardLowerPanels(): View {
         val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        val accentBlue = Color.rgb(0, 184, 255)
         val effects = dashboardPanel()
         effects.addView(label("EFFECTS", 11f, Color.WHITE))
-        listOf("ECHO", "REVERB", "FLANGER", "PHASER", "FILTER").forEach { effect ->
-            effects.addView(button(effect) {
-                decks.take(2).forEachIndexed { i, d ->
-                    when (effect) {
-                        "ECHO", "REVERB" -> toggleReverb(i)
-                        else -> toast("$effect effect selected.")
-                    }
-                }
-            }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
+        val effectButtons = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
         }
+        listOf("ECHO", "REVERB", "FLANGER", "PHASER", "FILTER").forEach { effect ->
+            effectButtons.addView(dashboardButton(effect, accentBlue) {
+                when (effect) {
+                    "ECHO", "REVERB" -> toggleReverb(0)
+                    else -> toast("$effect effect control is not connected to the audio engine yet.")
+                }
+            }, LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f).apply {
+                setMargins(0, dp(1), 0, dp(1))
+            })
+        }
+        effects.addView(effectButtons, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
+        val wetDry = RotaryKnobView(this, "WET / DRY", accentBlue, 0.7f) {
+            // Wet/dry remains a UI parameter until the native effects chain exposes it.
+        }
+        effects.addView(wetDry, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, dp(50)))
         row.addView(effects, LinearLayout.LayoutParams(0,
-            LinearLayout.LayoutParams.MATCH_PARENT, 1.1f))
+            LinearLayout.LayoutParams.MATCH_PARENT, 1.05f).apply {
+            setMargins(dp(2), dp(2), dp(2), dp(2))
+        })
+
         val sampler = createSamplerSection()
         row.addView(sampler, LinearLayout.LayoutParams(0,
-            LinearLayout.LayoutParams.MATCH_PARENT, 1.7f))
+            LinearLayout.LayoutParams.MATCH_PARENT, 1.65f).apply {
+            setMargins(dp(2), dp(2), dp(2), dp(2))
+        })
+
+        val filter = dashboardPanel()
+        filter.addView(label("FILTER", 11f, Color.WHITE))
+        val filterKnob = RotaryKnobView(this, "LOW PASS", Color.rgb(195, 64, 224), 0.65f) {
+            // Visual filter control; native filter processing is not exposed yet.
+        }
+        filter.addView(filterKnob, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
+        val filterMode = dashboardButton("LOW PASS  ▾", Color.rgb(195, 64, 224)) {
+            AlertDialog.Builder(this)
+                .setTitle("Filter mode")
+                .setItems(arrayOf("LOW PASS", "HIGH PASS", "BYPASS")) { _, which ->
+                    filterModeLabel = arrayOf("LOW PASS", "HIGH PASS", "BYPASS")[which]
+                    toast("Filter mode: $filterModeLabel")
+                }
+                .show()
+        }
+        filter.addView(filterMode)
+        row.addView(filter, LinearLayout.LayoutParams(0,
+            LinearLayout.LayoutParams.MATCH_PARENT, 0.72f).apply {
+            setMargins(dp(2), dp(2), dp(2), dp(2))
+        })
+
         val master = dashboardPanel()
         master.addView(label("MASTER", 11f, Color.WHITE))
-        val volume = SeekBar(this).apply { max = 100; progress = 90 }
-        volume.setOnSeekBarChangeListener(simpleSeek {
-            masterGain = it / 100f
+        val volume = VerticalFaderView(this, accentBlue, masterGain) { value ->
+            masterGain = value
             applyDeckVolumes()
-        })
-        master.addView(volume)
-        master.addView(button("RECORD MIX") { toggleRecording() })
+        }
+        master.addView(volume, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
+        master.addView(label("OUTPUT", 8f, Color.rgb(115, 222, 113)))
+        master.addView(dashboardButton("● RECORD", Color.rgb(239, 25, 70)) {
+            toggleRecording()
+        }, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, dp(34)))
         row.addView(master, LinearLayout.LayoutParams(0,
-            LinearLayout.LayoutParams.MATCH_PARENT, 0.8f))
+            LinearLayout.LayoutParams.MATCH_PARENT, 0.65f).apply {
+            setMargins(dp(2), dp(2), dp(2), dp(2))
+        })
         return row
     }
 
@@ -413,16 +562,25 @@ class MainActivity : Activity() {
         val bar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
-            setBackgroundColor(Color.rgb(5, 10, 20))
+            setBackgroundColor(Color.rgb(4, 9, 18))
         }
-        listOf("♫\nLIBRARY", "☷\nPLAYLIST", "▤\nCRATES", "◉\nAUTO DJ", "⚙\nSETTINGS").forEach { item ->
-            bar.addView(button(item) {
-                when (item.substringAfter("\n")) {
+        val items = listOf("♫\nLIBRARY", "☷\nPLAYLIST", "▤\nCRATES", "◉\nAUTO DJ", "⚙\nSETTINGS")
+        items.forEach { item ->
+            val name = item.substringAfter("\n")
+            bar.addView(dashboardButton(item, Color.rgb(49, 68, 98)) {
+                when (name) {
                     "SETTINGS" -> showDashboardSettings()
                     "AUTO DJ" -> toast("Auto DJ is not available yet.")
-                    else -> toast("${item.substringAfter("\n")} selected.")
+                    "LIBRARY" -> {
+                        pendingDeck = 0
+                        openDeckPicker(0)
+                    }
+                    "PLAYLIST" -> toast("Load tracks into Deck A and Deck B to start a playlist.")
+                    "CRATES" -> toast("Crates will be connected to the library in a later update.")
                 }
-            }, LinearLayout.LayoutParams(0, dp(44), 1f))
+            }, LinearLayout.LayoutParams(0, dp(44), 1f).apply {
+                setMargins(dp(1), 0, dp(1), 0)
+            })
         }
         return bar
     }
@@ -1032,17 +1190,8 @@ class MainActivity : Activity() {
     }
 
     private fun createSamplerSection(): View {
-        val panel = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(5), dp(4), dp(5), dp(4))
-            background = GradientDrawable().apply {
-                setColor(Color.rgb(8, 15, 27))
-                cornerRadius = dp(9).toFloat()
-                setStroke(dp(1), Color.rgb(40, 57, 82))
-            }
-        }
+        val panel = dashboardPanel()
         panel.addView(label("SAMPLER", 11f, Color.WHITE))
-        panel.addView(label("Tap to play • Hold to load", 8f, Color.LTGRAY))
         val names = listOf("KICK", "SNARE", "CLAP", "HAT", "HORN", "SCRATCH", "AIR HORN", "RISER")
         val colors = intArrayOf(
             Color.rgb(226, 24, 70), Color.rgb(238, 104, 20),
@@ -1057,9 +1206,9 @@ class MainActivity : Activity() {
             for (column in 0..3) {
                 val index = row * 4 + column
                 val pad = Button(this).apply {
-                    text = "${names[index]}\nTAP"
+                    text = names[index]
                     isAllCaps = false
-                    textSize = 9f
+                    textSize = 10f
                     minHeight = dp(30)
                     setPadding(dp(2), dp(2), dp(2), dp(2))
                     setTextColor(Color.WHITE)
@@ -1077,12 +1226,15 @@ class MainActivity : Activity() {
                     }
                 }
                 samplerPads[index].button = pad
-                rowLayout.addView(pad, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f).apply {
+                rowLayout.addView(pad, LinearLayout.LayoutParams(
+                    0, LinearLayout.LayoutParams.MATCH_PARENT, 1f
+                ).apply {
                     setMargins(dp(2), dp(2), dp(2), dp(2))
                 })
             }
             panel.addView(rowLayout, LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
+                LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f
+            ))
         }
         return panel
     }
