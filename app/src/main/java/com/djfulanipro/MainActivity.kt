@@ -677,30 +677,37 @@ class MainActivity : Activity() {
     }
 
     private fun createStudioToolsRow(): View {
-        val scroll = HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false }
         val tabs = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
             setPadding(0, dp(3), 0, dp(3))
         }
-        listOf("EQ", "FX", "SAMPLER", "LOOPS", "HOT CUES", "KEY", "AUTOMIX", "RECORD").forEach { item ->
-            val tint = if (item == "SAMPLER") Color.rgb(190, 65, 255) else Color.rgb(51, 145, 210)
-            tabs.addView(studioButton(item, tint) {
-                when (item) {
-                    "EQ" -> toast("Use the central HIGH / MID / LOW mixer controls.")
-                    "FX" -> toast("Effects controls are shown in the lower-left panel.")
-                    "SAMPLER" -> toast("Tap a sampler pad to play; hold it to load a sample.")
-                    "LOOPS" -> showLoopDialog()
-                    "HOT CUES" -> showHotCueDialog()
-                    "KEY" -> toast("Key detection and key shifting are not implemented yet.")
-                    "AUTOMIX" -> toast("Auto DJ is not implemented yet.")
-                    "RECORD" -> toggleRecording()
+        val items = listOf("EQ", "FX", "SAMPLER", "LOOPS", "HOT CUES", "KEY", "AUTOMIX", "● RECORD")
+        items.forEachIndexed { index, item ->
+            val tint = when (index) {
+                2 -> Color.rgb(145, 38, 225)
+                7 -> Color.rgb(220, 28, 52)
+                else -> Color.rgb(50, 68, 94)
+            }
+            val action: () -> Unit = {
+                when (index) {
+                    0 -> toast("Deck A/B EQ is available in the central mixer.")
+                    1 -> toast("Choose Echo or Reverb in the Effects panel below.")
+                    2 -> toast("Sampler pads are below. Tap to play, hold to load.")
+                    3 -> showLoopDialog()
+                    4 -> showHotCueDialog()
+                    5 -> toast("Key detection and key shifting are not implemented yet.")
+                    6 -> toast("Auto DJ is not implemented yet.")
+                    7 -> toggleRecording()
                 }
-            }, LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.WRAP_CONTENT, dp(38)
-            ).apply { setMargins(dp(2), 0, dp(2), 0) })
+            }
+            val chip = studioButton(item, tint, action)
+            chip.textSize = if (index == 4 || index == 6 || index == 7) 8.5f else 10f
+            if (index == 7) recordButton = chip
+            tabs.addView(chip, LinearLayout.LayoutParams(0, dp(38), 1f)
+                .apply { setMargins(dp(1), 0, dp(1), 0) })
         }
-        scroll.addView(tabs)
-        return scroll
+        return tabs
     }
 
     private fun createEffectsPanel(): View {
