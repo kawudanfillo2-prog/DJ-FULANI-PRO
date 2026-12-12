@@ -1040,51 +1040,59 @@ class MainActivity : Activity() {
     private fun createSamplerSection(): View {
         val panel = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(7), dp(7), dp(7), dp(7))
-            setBackgroundColor(Color.rgb(18, 28, 43))
+            setPadding(dp(5), dp(4), dp(5), dp(4))
+            background = GradientDrawable().apply {
+                setColor(Color.rgb(8, 15, 27))
+                cornerRadius = dp(9).toFloat()
+                setStroke(dp(1), Color.rgb(40, 57, 82))
+            }
         }
-        panel.addView(label("PERFORMANCE SAMPLER • 8 PADS", 13f,
-            Color.rgb(255, 205, 50)))
-        panel.addView(label("Tap a pad to play. Hold a pad to load a sample.", 9f, Color.LTGRAY))
+        panel.addView(label("SAMPLER", 11f, Color.WHITE))
+        panel.addView(label("Tap to play • Hold to load", 8f, Color.LTGRAY))
+        val names = listOf("KICK", "SNARE", "CLAP", "HAT", "HORN", "SCRATCH", "AIR HORN", "RISER")
+        val colors = intArrayOf(
+            Color.rgb(226, 24, 70), Color.rgb(238, 104, 20),
+            Color.rgb(213, 167, 0), Color.rgb(0, 166, 68),
+            Color.rgb(0, 111, 255), Color.rgb(145, 0, 226),
+            Color.rgb(0, 160, 177), Color.rgb(221, 0, 120)
+        )
         for (row in 0..1) {
             val rowLayout = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
             }
             for (column in 0..3) {
                 val index = row * 4 + column
-                val pad = button("PAD ${index + 1}\nLOAD") { playSampler(index) }
-                pad.setOnLongClickListener {
-                    openSamplerPicker(index)
-                    true
+                val pad = Button(this).apply {
+                    text = "${names[index]}\nTAP"
+                    isAllCaps = false
+                    textSize = 9f
+                    minHeight = dp(30)
+                    setPadding(dp(2), dp(2), dp(2), dp(2))
+                    setTextColor(Color.WHITE)
+                    background = GradientDrawable(
+                        GradientDrawable.Orientation.TOP_BOTTOM,
+                        intArrayOf(colors[index], Color.rgb(12, 20, 34))
+                    ).apply {
+                        cornerRadius = dp(8).toFloat()
+                        setStroke(dp(1), colors[index])
+                    }
+                    setOnClickListener { playSampler(index) }
+                    setOnLongClickListener {
+                        openSamplerPicker(index)
+                        true
+                    }
                 }
                 samplerPads[index].button = pad
-                rowLayout.addView(pad, LinearLayout.LayoutParams(0, dp(52), 1f)
-                    .apply { setMargins(dp(2), dp(2), dp(2), dp(2)) })
+                rowLayout.addView(pad, LinearLayout.LayoutParams(0, 0, 1f).apply {
+                    height = 0
+                    weight = 1f
+                    setMargins(dp(2), dp(2), dp(2), dp(2))
+                })
             }
-            panel.addView(rowLayout)
+            panel.addView(rowLayout, LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
         }
         return panel
-    }
-
-    private fun simpleSeek(onValue: (Int) -> Unit) =
-        object : SeekBar.OnSeekBarChangeListener {
-            override fun onStartTrackingTouch(bar: SeekBar?) { }
-            override fun onStopTrackingTouch(bar: SeekBar?) { }
-            override fun onProgressChanged(bar: SeekBar?, progress: Int, fromUser: Boolean) {
-                if (fromUser) onValue(progress)
-            }
-        }
-
-    private fun openDeckPicker(deckIndex: Int) {
-        pendingDeck = deckIndex
-        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
-            addCategory(Intent.CATEGORY_OPENABLE)
-            type = "*/*"
-            putExtra(Intent.EXTRA_MIME_TYPES, arrayOf("audio/*", "video/*"))
-            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or
-                Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
-        }
-        startActivityForResult(intent, REQUEST_DECK_MEDIA)
     }
 
     private fun openSamplerPicker(padIndex: Int) {
