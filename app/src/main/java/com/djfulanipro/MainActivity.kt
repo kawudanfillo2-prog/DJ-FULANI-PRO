@@ -107,6 +107,9 @@ class MainActivity : Activity() {
     private var recordButton: Button? = null
     private var dualWaveformView: DualWaveformView? = null
     private var activePage = "CLASSIC"
+    private var horizontalWaveformView: HorizontalDualWaveformView? = null
+    private var performanceHost: LinearLayout? = null
+    private var selectedPerformanceTab = "SAMPLER"
 
     private val progressTask = object : Runnable {
         override fun run() {
@@ -121,6 +124,7 @@ class MainActivity : Activity() {
                 }
                 val fraction = if (duration > 0L) position.toFloat() / duration else 0f
                 deck.waveform.setPlaybackPosition(fraction)
+                if (index < 2) horizontalWaveformView?.setDeckData(index, deck.waveformData, fraction)
                 deck.turntable.setPlaying(playing)
                 if (index < 2) {
                     dualWaveformView?.setPositions(
@@ -151,7 +155,7 @@ class MainActivity : Activity() {
         window.navigationBarColor = Color.rgb(6, 10, 17)
         val audioReady = try { NativeAudioBridge.nativeStartEngine() } catch (_: Exception) { false }
         if (!audioReady) Toast.makeText(this, "Native audio engine could not start on this device.", Toast.LENGTH_LONG).show()
-        buildConsole()
+        buildFulaniConsole()
         mainHandler.post(progressTask)
     }
 
@@ -181,6 +185,370 @@ class MainActivity : Activity() {
             }
             setOnClickListener { action() }
         }
+
+
+    /**
+     * Landscape two-deck interface inspired by the supplied DJ console reference.
+     * Playback and mixing remain connected to the existing deck/audio engine.
+     */
+    private fun buildFulaniConsole() {
+        deckViews.clear()
+        decks.clear()
+        for (index in 0..1) deckViews.add(createDeck(index))
+
+        val content = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(6), dp(5), dp(6), dp(6))
+            setBackgroundColor(Color.rgb(4, 8, 15))
+        }
+
+        val header = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(5), dp(2), dp(5), dp(3))
+            setBackgroundColor(Color.rgb(8, 13, 23))
+        }
+        header.addView(ImageView(this).apply {
+            setImageResource(R.drawable.ic_dj_fulani_mark)
+            scaleType = ImageView.ScaleType.FIT_CENTER
+        }, LinearLayout.LayoutParams(dp(38), dp(38)))
+        header.addView(LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            addView(label("FULANI DJ MIXER", 18f, Color.WHITE))
+            addView(label("DUAL-DECK DIGITAL DJ WORKSTATION", 8f, Color.rgb(42, 190, 255)))
+        }, LinearLayout.LayoutParams(0, dp(42), 1f))
+        header.addView(button("VIDEO DJ") {
+            startActivity(Intent(this, VideoDjActivity::class.java))
+        }, LinearLayout.LayoutParams(dp(76), dp(38)))
+        header.addView(button("STEMS") {
+            startActivity(Intent(this, StemSeparationActivity::class.java))
+        }, LinearLayout.LayoutParams(dp(66), dp(38)))
+        header.addView(button("SETTINGS") {
+            showPerformanceTab("SETTINGS")
+        }, LinearLayout.LayoutParams(dp(82), dp(38)))
+        content.addView(header)
+
+        val waveHeader = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(4), dp(3), dp(4), dp(3))
+            setBackgroundColor(Color.rgb(5, 10, 19))
+        }
+        waveHeader.addView(label("LIVE DUAL WAVEFORM", 8f, Color.rgb(155, 170, 190)))
+        horizontalWaveformView = HorizontalDualWaveformView(this)
+        waveHeader.addView(horizontalWaveformView, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, dp(54)
+        ))
+        content.addView(waveHeader)
+
+        val deckMixerRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.TOP
+        }
+        deckMixerRow.addView(deckViews[0], LinearLayout.LayoutParams(
+            0, LinearLayout.LayoutParams.WRAP_CONTENT, 1.0f
+        ).apply { setMargins(dp(2), dp(2), dp(3), dp(2)) })
+        deckMixerRow.addView(createCenterMixerPanel(), LinearLayout.LayoutParams(
+            0, LinearLayout.LayoutParams.WRAP_CONTENT, 0.72f
+        ).apply { setMargins(dp(2), dp(2), dp(2), dp(2)) })
+        deckMixerRow.addView(deckViews[1], LinearLayout.LayoutParams(
+            0, LinearLayout.LayoutParams.WRAP_CONTENT, 1.0f
+        ).apply { setMargins(dp(3), dp(2), dp(2), dp(2)) })
+        content.addView(deckMixerRow)
+
+        val tabsScroll = HorizontalScrollView(this).apply {
+            isHorizontalScrollBarEnabled = false
+            setBackgroundColor(Color.rgb(13, 20, 32))
+        }
+        val tabs = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setPadding(dp(2), dp(3), dp(2), dp(3))
+        }
+        listOf("EQ", "FX", "SAMPLER", "LOOPS", "HOT CUES", "KEY", "AUTOMIX", "RECORD")
+            .forEach { tab ->
+                tabs.addView(button(tab) { showPerformanceTab(tab) },
+                    LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, dp(38))
+                        .apply { setMargins(dp(2), 0, dp(2), 0) })
+            }
+        tabsScroll.addView(tabs)
+        content.addView(tabsScroll)
+
+        performanceHost = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(2), dp(3), dp(2), dp(3))
+            setBackgroundColor(Color.rgb(6, 11, 20))
+        }
+        content.addView(performanceHost, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
+        ))
+
+        val footer = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(2), dp(3), dp(2), dp(3))
+            setBackgroundColor(Color.rgb(9, 15, 26))
+        }
+        footer.addView(button("LIBRARY") { showPerformanceTab("LIBRARY") },
+            LinearLayout.LayoutParams(0, dp(42), 1f))
+        footer.addView(button("PLAYLIST") { showPerformanceTab("PLAYLIST") },
+            LinearLayout.LayoutParams(0, dp(42), 1f))
+        footer.addView(button("CRATES") { showPerformanceTab("SAMPLER") },
+            LinearLayout.LayoutParams(0, dp(42), 1f))
+        footer.addView(label("FULANI DJ MIXER", 9f, Color.rgb(115, 145, 180)).apply {
+            gravity = Gravity.CENTER
+        }, LinearLayout.LayoutParams(0, dp(42), 1.2f))
+        footer.addView(button("AUTO DJ") { showPerformanceTab("AUTOMIX") },
+            LinearLayout.LayoutParams(0, dp(42), 1f))
+        footer.addView(button("SETTINGS") { showPerformanceTab("SETTINGS") },
+            LinearLayout.LayoutParams(0, dp(42), 1f))
+        content.addView(footer)
+
+        val scroll = ScrollView(this).apply {
+            isFillViewport = true
+            addView(content)
+            setBackgroundColor(Color.rgb(4, 8, 15))
+        }
+        setContentView(scroll)
+        showPerformanceTab(selectedPerformanceTab)
+    }
+
+    private fun createCenterMixerPanel(): View {
+        val panel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_HORIZONTAL
+            setPadding(dp(6), dp(7), dp(6), dp(7))
+            setBackgroundColor(Color.rgb(14, 21, 34))
+            background = GradientDrawable().apply {
+                setColor(Color.rgb(14, 21, 34))
+                cornerRadius = dp(10).toFloat()
+                setStroke(dp(1), Color.rgb(61, 83, 112))
+            }
+        }
+        panel.addView(label("CENTRAL MIXER", 12f, Color.WHITE))
+        panel.addView(label("CHANNEL GAIN", 8f, Color.rgb(46, 198, 255)))
+
+        for (index in 0..1) {
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(0, dp(2), 0, dp(2))
+            }
+            val top = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+            }
+            top.addView(label("DECK " + ('A' + index).toChar(), 9f,
+                if (index == 0) Color.rgb(0, 190, 255) else Color.rgb(255, 65, 175)),
+                LinearLayout.LayoutParams(0, dp(24), 1f))
+            top.addView(button(if (index == 0) "MASTER A" else "MASTER B") {
+                setMasterDeck(index)
+            })
+            row.addView(top)
+            val gain = SeekBar(this).apply {
+                max = 100
+                progress = (decks[index].gain * 100f).toInt()
+            }
+            gain.setOnSeekBarChangeListener(simpleSeek {
+                decks[index].gain = it / 100f
+                applyDeckVolumes()
+            })
+            row.addView(gain, LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(28)
+            ))
+            panel.addView(row)
+        }
+
+        panel.addView(label("MASTER OUTPUT", 8f, Color.rgb(46, 198, 255)))
+        val master = SeekBar(this).apply {
+            max = 100
+            progress = (masterGain * 100f).toInt()
+        }
+        master.setOnSeekBarChangeListener(simpleSeek {
+            masterGain = it / 100f
+            applyDeckVolumes()
+        })
+        panel.addView(master, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, dp(30)
+        ))
+
+        panel.addView(label("CROSSFADER", 8f, Color.rgb(46, 198, 255)))
+        val cross = SeekBar(this).apply {
+            max = 100
+            progress = (crossfader * 100f).toInt()
+        }
+        cross.setOnSeekBarChangeListener(simpleSeek {
+            crossfader = it / 100f
+            applyDeckVolumes()
+        })
+        panel.addView(cross, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, dp(30)
+        ))
+        panel.addView(LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            addView(label("A", 8f, Color.rgb(0, 190, 255)),
+                LinearLayout.LayoutParams(0, dp(18), 1f))
+            addView(label("B", 8f, Color.rgb(255, 65, 175)).apply {
+                gravity = Gravity.RIGHT or Gravity.CENTER_VERTICAL
+            }, LinearLayout.LayoutParams(0, dp(18), 1f))
+        })
+
+        panel.addView(button("SYNC B TO A") { syncDeck(1) },
+            LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(38)))
+        recordButton = button("● RECORD") { toggleRecording() }
+        panel.addView(recordButton, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, dp(38)
+        ))
+        return panel
+    }
+
+    private fun showPerformanceTab(tab: String) {
+        selectedPerformanceTab = tab
+        val host = performanceHost ?: return
+        host.removeAllViews()
+        val page: View = when (tab) {
+            "EQ" -> createPerformanceEqPanel()
+            "FX" -> createPerformanceFxPanel()
+            "SAMPLER" -> createSamplerSection()
+            "LOOPS" -> createPerformanceLoopsPanel()
+            "HOT CUES" -> createCuePage()
+            "KEY" -> createNotReadyPanel(
+                "KEY CONTROL",
+                "Musical key detection and key-lock processing are not implemented in this build yet."
+            )
+            "AUTOMIX" -> createNotReadyPanel(
+                "AUTO DJ / AUTOMIX",
+                "Automatic playlist mixing is planned for a later development milestone. Manual two-deck mixing is available now."
+            )
+            "RECORD" -> createRecordingPanel()
+            "LIBRARY" -> createLibraryPanel()
+            "PLAYLIST" -> createNotReadyPanel(
+                "PLAYLIST",
+                "Playlist management is not available in this build yet. Load local music directly to Deck A or Deck B."
+            )
+            "SETTINGS" -> createSettingsPage()
+            else -> createSamplerSection()
+        }
+        host.addView(page, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
+        ))
+    }
+
+    private fun createPerformanceEqPanel(): View {
+        val panel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(7), dp(6), dp(7), dp(6))
+            setBackgroundColor(Color.rgb(15, 23, 37))
+        }
+        panel.addView(label("THREE-BAND CHANNEL EQUALIZER", 10f, Color.rgb(45, 194, 255)))
+        for (index in 0..1) {
+            panel.addView(label("DECK " + ('A' + index).toChar(), 9f,
+                if (index == 0) Color.rgb(0, 190, 255) else Color.rgb(255, 65, 175)))
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+            }
+            row.addView(createEqControl(index, "LOW", 80f),
+                LinearLayout.LayoutParams(0, dp(42), 1f))
+            row.addView(createEqControl(index, "MID", 1000f),
+                LinearLayout.LayoutParams(0, dp(42), 1f))
+            row.addView(createEqControl(index, "HIGH", 8000f),
+                LinearLayout.LayoutParams(0, dp(42), 1f))
+            panel.addView(row)
+        }
+        return panel
+    }
+
+    private fun createPerformanceFxPanel(): View {
+        val panel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(7), dp(6), dp(7), dp(6))
+            setBackgroundColor(Color.rgb(15, 23, 37))
+        }
+        panel.addView(label("AUDIO EFFECTS", 10f, Color.rgb(45, 194, 255)))
+        for (index in 0..1) {
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+            }
+            row.addView(label("DECK " + ('A' + index).toChar(), 9f,
+                if (index == 0) Color.rgb(0, 190, 255) else Color.rgb(255, 65, 175)),
+                LinearLayout.LayoutParams(0, dp(42), 1f))
+            row.addView(button("ECHO / REVERB") { toggleReverb(index) },
+                LinearLayout.LayoutParams(0, dp(38), 1.4f))
+            row.addView(button("BASS BOOST") { toggleBassBoost(index) },
+                LinearLayout.LayoutParams(0, dp(38), 1.1f))
+            panel.addView(row)
+        }
+        panel.addView(label("Available effects depend on the current audio path and device support.", 8f, Color.LTGRAY))
+        return panel
+    }
+
+    private fun createPerformanceLoopsPanel(): View {
+        val panel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(7), dp(6), dp(7), dp(6))
+            setBackgroundColor(Color.rgb(15, 23, 37))
+        }
+        panel.addView(label("BEAT LOOPS", 10f, Color.rgb(45, 194, 255)))
+        for (index in 0..1) {
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+            }
+            row.addView(label("DECK " + ('A' + index).toChar(), 9f),
+                LinearLayout.LayoutParams(0, dp(40), 1f))
+            row.addView(button("4-BEAT LOOP") { toggleLoop(index) },
+                LinearLayout.LayoutParams(0, dp(38), 1.2f))
+            row.addView(button("LOOP OFF") { deckLoopOff(index) },
+                LinearLayout.LayoutParams(0, dp(38), 1f))
+            panel.addView(row)
+        }
+        return panel
+    }
+
+    private fun createRecordingPanel(): View {
+        val panel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(9), dp(7), dp(9), dp(7))
+            setBackgroundColor(Color.rgb(15, 23, 37))
+        }
+        panel.addView(label("MASTER MIX RECORDING", 11f, Color.rgb(45, 194, 255)))
+        panel.addView(label("Record the mixed master output to a WAV file on this device.", 9f, Color.LTGRAY))
+        val record = button(if (mixRecorder == null) "● START RECORDING" else "STOP RECORDING") {
+            toggleRecording()
+        }
+        recordButton = record
+        panel.addView(record, LinearLayout.LayoutParams(dp(190), dp(42)))
+        return panel
+    }
+
+    private fun createLibraryPanel(): View {
+        val panel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(9), dp(7), dp(9), dp(7))
+            setBackgroundColor(Color.rgb(15, 23, 37))
+        }
+        panel.addView(label("LOCAL MUSIC LIBRARY", 11f, Color.rgb(45, 194, 255)))
+        panel.addView(label("Choose an audio or video file from your device and load it into either deck.", 9f, Color.LTGRAY))
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+        }
+        row.addView(button("LOAD TO DECK A") { openDeckPicker(0) },
+            LinearLayout.LayoutParams(0, dp(42), 1f))
+        row.addView(button("LOAD TO DECK B") { openDeckPicker(1) },
+            LinearLayout.LayoutParams(0, dp(42), 1f))
+        panel.addView(row)
+        return panel
+    }
+
+    private fun createNotReadyPanel(title: String, message: String): View {
+        val panel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(10), dp(8), dp(10), dp(8))
+            setBackgroundColor(Color.rgb(15, 23, 37))
+        }
+        panel.addView(label(title, 11f, Color.rgb(45, 194, 255)))
+        panel.addView(label(message, 9f, Color.LTGRAY))
+        return panel
+    }
 
     private fun buildConsole() {
         deckViews.clear()
@@ -500,7 +868,7 @@ class MainActivity : Activity() {
             setBackgroundColor(Color.rgb(7, 12, 20))
         }
         panel.addView(turntable, LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.MATCH_PARENT, dp(126)
+            LinearLayout.LayoutParams.MATCH_PARENT, dp(178)
         ))
 
         val videoView = PlayerView(this).apply {
