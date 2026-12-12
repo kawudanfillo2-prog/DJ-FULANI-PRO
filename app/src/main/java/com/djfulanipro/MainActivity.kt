@@ -946,7 +946,7 @@ class MainActivity : Activity() {
         }
         val master = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         master.addView(label("MASTER VOL", 9f))
-        val masterBar = SeekBar(this).apply { max = 100; progress = 90 }
+        val masterBar = SeekBar(this).apply { max = 100; progress = (masterGain * 100).toInt().coerceIn(0, 100) }
         masterBar.setOnSeekBarChangeListener(simpleSeek {
             masterGain = it / 100f
             sessionPrefs.edit().putFloat("master_gain", masterGain).apply()
@@ -961,7 +961,7 @@ class MainActivity : Activity() {
         }
         cross.addView(label("CROSSFADER   A/C  ◀────●────▶  B/D", 9f,
             Color.rgb(45, 205, 255)))
-        val crossBar = SeekBar(this).apply { max = 100; progress = 50 }
+        val crossBar = SeekBar(this).apply { max = 100; progress = (crossfader * 100).toInt().coerceIn(0, 100) }
         crossBar.setOnSeekBarChangeListener(simpleSeek {
             crossfader = it / 100f
             sessionPrefs.edit().putFloat("crossfader", crossfader).apply()
