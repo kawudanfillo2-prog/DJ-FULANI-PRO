@@ -266,7 +266,7 @@ class MainActivity : Activity() {
         return wave
     }
 
-    private fun createDashboardDeck(index: Int): View {
+    private fun detachDashboardView(view: View) {\n        (view.parent as? android.view.ViewGroup)?.removeView(view)\n    }\n\n    private fun createDashboardDeck(index: Int): View {
         val deck = decks[index]
         val accent = if (index == 0) Color.rgb(0, 174, 255) else Color.rgb(239, 25, 171)
         val panel = dashboardPanel()
@@ -280,8 +280,10 @@ class MainActivity : Activity() {
             LinearLayout.LayoutParams(0, dp(28), 1f))
         meta.addView(button("LOAD") { openDeckPicker(index) })
         panel.addView(meta)
+        detachDashboardView(deck.status)
         panel.addView(deck.status.apply { textSize = 8f }, LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT, dp(20)))
+        detachDashboardView(deck.turntable)
         panel.addView(deck.turntable, LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
         panel.addView(label("BPM  %.1f".format(deck.bpm), 11f, accent))
