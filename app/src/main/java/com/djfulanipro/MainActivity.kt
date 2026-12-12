@@ -102,11 +102,8 @@ class MainActivity : Activity() {
     private var crossfader = 0.5f
     private var pendingDeck = -1
     private var mixRecorder: MixRecorder? = null
-    private val deckViews = ArrayList<View>(4)
-    private var pageHost: LinearLayout? = null
     private var recordButton: Button? = null
     private var dualWaveformView: DualWaveformView? = null
-    private var activePage = "CLASSIC"
     private var filterModeLabel = "LOW PASS"
 
     private val progressTask = object : Runnable {
@@ -184,10 +181,9 @@ class MainActivity : Activity() {
         }
 
     private fun buildConsole() {
-        deckViews.clear()
         // The launcher now renders only the new DJ Studio workstation.
         // The legacy deck objects are retained solely as audio/player state holders.
-        for (index in 0..3) deckViews.add(createDeck(index))
+        for (index in 0..3) createDeck(index)
 
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -604,196 +600,6 @@ class MainActivity : Activity() {
             })
         }
         return bar
-    }
-
-    private fun showModeMenu() {
-        val choices = arrayOf("STARTER", "CLASSIC", "4-DECK PRO", "AUTOMIX 🔒", "SETTINGS")
-        AlertDialog.Builder(this)
-            .setTitle("DJ FULANI PRO")
-            .setItems(choices) { _, which ->
-                when (which) {
-                    0 -> showPage("CLASSIC")
-                    1 -> showPage("CLASSIC")
-                    2 -> showPage("4 DECK")
-                    3 -> toast("AUTOMIX is reserved for a later PRO milestone.")
-                    4 -> showPage("SETTINGS")
-                }
-            }
-            .show()
-    }
-
-    private fun showPage(page: String) {
-        activePage = page
-        val host = pageHost ?: return
-        host.removeAllViews()
-        when (page) {
-            "CLASSIC" -> {
-                host.addView(label("CLASSIC • TWO-DECK PERFORMANCE", 11f, Color.rgb(42, 194, 255)))
-                val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-                for (index in 0..1) {
-                    row.addView(deckViews[index], LinearLayout.LayoutParams(0,
-                        LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
-                        setMargins(dp(2), dp(3), dp(2), dp(3))
-                    })
-                }
-                host.addView(row)
-            }
-            "4 DECK" -> {
-                host.addView(label("FOUR-DECK PERFORMANCE MODE", 11f, Color.rgb(42, 194, 255)))
-                for (rowIndex in 0..1) {
-                    val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-                    for (column in 0..1) {
-                        val index = rowIndex * 2 + column
-                        row.addView(deckViews[index], LinearLayout.LayoutParams(0,
-                            LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
-                            setMargins(dp(2), dp(3), dp(2), dp(3))
-                        })
-                    }
-                    host.addView(row)
-                }
-            }
-            "WAVEFORM" -> host.addView(createDualWaveformPage())
-            "MIXER" -> {
-                host.addView(label("MIXER • EQ / FILTER / MASTER", 11f, Color.rgb(42, 194, 255)))
-                val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-                for (index in 0..1) {
-                    row.addView(deckViews[index], LinearLayout.LayoutParams(0,
-                        LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
-                        setMargins(dp(2), dp(3), dp(2), dp(3))
-                    })
-                }
-                host.addView(row)
-            }
-            "SAMPLER" -> host.addView(createSamplerSection())
-            "CUE" -> host.addView(createCuePage())
-            "SETTINGS" -> host.addView(createSettingsPage())
-            else -> host.addView(label("Choose a DJ mode.", 14f))
-        }
-    }
-
-    private fun createDualWaveformPage(): View {
-        val panel = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setBackgroundColor(Color.rgb(8, 13, 22))
-            setPadding(dp(7), dp(7), dp(7), dp(7))
-        }
-        panel.addView(label("DUAL WAVEFORM • DECK A / DECK B", 12f,
-            Color.rgb(42, 194, 255)))
-        val wave = DualWaveformView(this)
-        dualWaveformView = wave
-        val waveHeight = (resources.displayMetrics.heightPixels * 0.43f).toInt().coerceAtLeast(dp(250))
-        panel.addView(wave, LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.MATCH_PARENT, waveHeight
-        ))
-        for (index in 0..1) {
-            val deck = decks.getOrNull(index)
-            val row = LinearLayout(this).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER_VERTICAL
-            }
-            row.addView(label("DECK ${'A' + index}", 10f,
-                if (index == 0) Color.rgb(0, 190, 255) else Color.rgb(255, 75, 110)),
-                LinearLayout.LayoutParams(0, dp(40), 1f))
-            row.addView(button("LOAD") { openDeckPicker(index) })
-            row.addView(button("PLAY / PAUSE") { toggleDeck(index) })
-            row.addView(button("AUTO BPM") { analyzeBpm(index) })
-            panel.addView(row)
-            if (deck != null) {
-                val duration = if (deck.audioMode) deck.durationMs else deck.player.duration
-                val pos = currentPositionMs(index)
-                val frac = if (duration > 0L) pos.toFloat() / duration else 0f
-                wave.setDeckData(index, deck.waveformData, frac, deck.title.text.toString())
-            }
-        }
-        return panel
-    }
-
-    private fun createCuePage(): View {
-        val panel = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(8), dp(8), dp(8), dp(8))
-            setBackgroundColor(Color.rgb(15, 24, 38))
-        }
-        panel.addView(label("PERFORMANCE CUES • HOT CUE / SLICE READY", 12f,
-            Color.rgb(42, 194, 255)))
-        for (deckIndex in 0..1) {
-            panel.addView(label("DECK ${'A' + deckIndex}", 10f, Color.LTGRAY))
-            val row1 = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-            for (cue in 0..3) {
-                row1.addView(button("HOT CUE ${cue + 1}") { useHotCue(deckIndex, cue) },
-                    LinearLayout.LayoutParams(0, dp(58), 1f).apply {
-                        setMargins(dp(3), dp(3), dp(3), dp(3))
-                    })
-            }
-            panel.addView(row1)
-            panel.addView(button("SET BEAT / DOWNBEAT") { setBeatZero(deckIndex) })
-        }
-        panel.addView(label("SLICE mode is not implemented yet; these pads are real hot-cue points.", 9f, Color.LTGRAY))
-        return panel
-    }
-
-    private fun createSettingsPage(): View {
-        val panel = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(12), dp(12), dp(12), dp(12))
-            setBackgroundColor(Color.rgb(15, 24, 38))
-        }
-        panel.addView(label("DJ FULANI PRO • SETTINGS", 16f, Color.WHITE))
-        panel.addView(label("AUDIO ENGINE", 11f, Color.rgb(42, 194, 255)))
-        panel.addView(label("Shared Oboe output • stereo • low-latency mode with device fallback", 10f, Color.LTGRAY))
-        panel.addView(label("TEMPO ENGINE", 11f, Color.rgb(42, 194, 255)))
-        panel.addView(label("SoundTouch time-stretch • tempo changes preserve pitch", 10f, Color.LTGRAY))
-        panel.addView(label("RECORDING", 11f, Color.rgb(42, 194, 255)))
-        panel.addView(label("Master-output WAV recording is available from the REC button.", 10f, Color.LTGRAY))
-        panel.addView(label("VIDEO DJ", 11f, Color.rgb(42, 194, 255)))
-        panel.addView(label("Video playback uses a separate screen and the phone's supported decoders.", 10f, Color.LTGRAY))
-        panel.addView(label("STEM SEPARATION", 11f, Color.rgb(42, 194, 255)))
-        panel.addView(label("Demucs v4.1.0 • 6 stems • 55 MB model downloaded on demand; substantial RAM is needed during separation.", 10f, Color.LTGRAY))
-        panel.addView(button("OPEN STEM SEPARATOR") {
-            startActivity(Intent(this, StemSeparationActivity::class.java))
-        })
-        panel.addView(button("RESTART AUDIO ENGINE") {
-            val ok = try { NativeAudioBridge.nativeStartEngine() } catch (_: Exception) { false }
-            toast(if (ok) "Audio engine ready." else "Audio engine could not start.")
-        })
-        return panel
-    }
-
-    private fun createTransportStrip(): View {
-        val panel = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(5), dp(4), dp(5), dp(4))
-            setBackgroundColor(Color.rgb(22, 28, 39))
-        }
-        val title = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER
-        }
-        title.addView(button("1") { showPage("CLASSIC") })
-        title.addView(label("MIX", 13f, Color.rgb(48, 160, 255)).apply {
-            gravity = Gravity.CENTER
-        }, LinearLayout.LayoutParams(0, dp(34), 1f))
-        title.addView(button("2") { showPage("CLASSIC") })
-        panel.addView(title)
-
-        val controls = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER
-        }
-        controls.addView(button("MASTER A") { setMasterDeck(0) },
-            LinearLayout.LayoutParams(0, dp(38), 1f))
-        controls.addView(button("BPM A") { editBpm(0) },
-            LinearLayout.LayoutParams(0, dp(38), 1f))
-        controls.addView(button("PLAY A") { toggleDeck(0) },
-            LinearLayout.LayoutParams(0, dp(38), 1f))
-        controls.addView(button("SYNC B") { syncDeck(1) },
-            LinearLayout.LayoutParams(0, dp(38), 1f))
-        controls.addView(button("BPM B") { editBpm(1) },
-            LinearLayout.LayoutParams(0, dp(38), 1f))
-        controls.addView(button("PLAY B") { toggleDeck(1) },
-            LinearLayout.LayoutParams(0, dp(38), 1f))
-        panel.addView(controls)
-        return panel
     }
 
     private fun createDeck(index: Int): View {
