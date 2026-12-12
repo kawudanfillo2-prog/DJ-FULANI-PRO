@@ -372,11 +372,15 @@ class MainActivity : Activity() {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.TOP
         }
-        for (index in 0..1) {
-            deckRow.addView(deckViews[index], LinearLayout.LayoutParams(
-                0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f
-            ).apply { setMargins(dp(2), dp(3), dp(2), dp(3)) })
-        }
+        deckRow.addView(deckViews[0], LinearLayout.LayoutParams(
+            0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f
+        ).apply { setMargins(dp(2), dp(3), dp(2), dp(3)) })
+        deckRow.addView(createCenterMixerPanel(), LinearLayout.LayoutParams(
+            0, LinearLayout.LayoutParams.WRAP_CONTENT, 0.62f
+        ).apply { setMargins(dp(2), dp(3), dp(2), dp(3)) })
+        deckRow.addView(deckViews[1], LinearLayout.LayoutParams(
+            0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f
+        ).apply { setMargins(dp(2), dp(3), dp(2), dp(3)) })
         pageHost?.addView(deckRow)
 
         pageHost?.addView(label("MASTER MIXER  •  CROSSFADER  •  RECORDING", 10f,
@@ -454,6 +458,28 @@ class MainActivity : Activity() {
             "SETTINGS" -> host.addView(createSettingsPage())
             else -> host.addView(label("Choose a DJ mode.", 14f))
         }
+    }
+
+    private fun createCenterMixerPanel(): View {
+        val panel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(5), dp(6), dp(5), dp(6))
+            setBackgroundColor(Color.rgb(13, 21, 35))
+        }
+        panel.addView(label("CENTRAL MIXER", 11f, Color.WHITE))
+        panel.addView(label("DECK A  •  EQ", 9f, Color.rgb(0, 190, 255)))
+        panel.addView(createEqControl(0, "LOW", 80f))
+        panel.addView(createEqControl(0, "MID", 1000f))
+        panel.addView(createEqControl(0, "HIGH", 8000f))
+        panel.addView(label("DECK B  •  EQ", 9f, Color.rgb(255, 75, 110)))
+        panel.addView(createEqControl(1, "LOW", 80f))
+        panel.addView(createEqControl(1, "MID", 1000f))
+        panel.addView(createEqControl(1, "HIGH", 8000f))
+        panel.addView(button("ECHO / REVERB A") { toggleReverb(0) })
+        panel.addView(button("BASS BOOST A") { toggleBassBoost(0) })
+        panel.addView(button("ECHO / REVERB B") { toggleReverb(1) })
+        panel.addView(button("BASS BOOST B") { toggleBassBoost(1) })
+        return panel
     }
 
     private fun createDualWaveformPage(): View {
