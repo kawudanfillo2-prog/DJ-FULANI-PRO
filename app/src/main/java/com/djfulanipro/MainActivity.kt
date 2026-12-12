@@ -104,10 +104,8 @@ class MainActivity : Activity() {
     private var pendingDeck = -1
     private var mixRecorder: MixRecorder? = null
     private val deckViews = ArrayList<View>(4)
-    private var pageHost: LinearLayout? = null
     private var recordButton: Button? = null
     private var dualWaveformView: DualWaveformView? = null
-    private var activePage = "CLASSIC"
     private val sessionPrefs by lazy { getSharedPreferences("dj_fulani_session", MODE_PRIVATE) }
 
     private val progressTask = object : Runnable {
@@ -155,7 +153,6 @@ class MainActivity : Activity() {
         if (!audioReady) Toast.makeText(this, "Native audio engine could not start on this device.", Toast.LENGTH_LONG).show()
         masterGain = sessionPrefs.getFloat("master_gain", 0.9f)
         crossfader = sessionPrefs.getFloat("crossfader", 0.5f)
-        activePage = sessionPrefs.getString("active_page", "CLASSIC") ?: "CLASSIC"
         buildNextGenConsole()
         restoreSavedSession()
         mainHandler.post(progressTask)
@@ -181,7 +178,6 @@ class MainActivity : Activity() {
         val editor = sessionPrefs.edit()
             .putFloat("master_gain", masterGain)
             .putFloat("crossfader", crossfader)
-            .putString("active_page", activePage)
         decks.forEachIndexed { index, deck ->
             deck.mediaUri?.let { editor.putString("deck_uri_$index", it.toString()) }
         }
@@ -200,22 +196,6 @@ class MainActivity : Activity() {
             textSize = size
             setTextColor(color)
             gravity = Gravity.CENTER_VERTICAL
-        }
-
-    private fun button(text: String, action: () -> Unit): Button =
-        Button(this).apply {
-            this.text = text
-            isAllCaps = false
-            textSize = 10f
-            minHeight = dp(34)
-            setPadding(dp(5), 0, dp(5), 0)
-            setTextColor(Color.WHITE)
-            background = GradientDrawable().apply {
-                setColor(Color.rgb(20, 31, 47))
-                cornerRadius = dp(9).toFloat()
-                setStroke(dp(1), Color.rgb(39, 157, 219))
-            }
-            setOnClickListener { action() }
         }
 
     /** Single-screen NextGen DJ console replacing the old tabbed/classic UI. */
@@ -787,22 +767,6 @@ class MainActivity : Activity() {
             }.show()
     }
 
-    private fun createEqControl(deckIndex: Int, name: String, frequency: Float): View {
-        val container = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER
-        }
-        container.addView(label(name, 8f, Color.rgb(50, 205, 255)))
-        val control = SeekBar(this).apply { max = 200; progress = 100 }
-        control.setOnSeekBarChangeListener(simpleSeek { progress ->
-            setEqBand(deckIndex, frequency, progress)
-        })
-        container.addView(control, LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.MATCH_PARENT, dp(26)
-        ))
-        return container
-    }
-
     private fun createDeckEffects(deck: DeckUi, sessionId: Int) {
         try {
             deck.equalizer = Equalizer(0, sessionId).apply { enabled = true }
@@ -898,46 +862,6 @@ class MainActivity : Activity() {
         } catch (_: Exception) { toast("Could not change Bass Boost.") }
     }
 
-    private fun createMasterStrip(): View {
-        val strip = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(7), dp(5), dp(7), dp(5))
-            setBackgroundColor(Color.rgb(13, 22, 35))
-        }
-        val master = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        master.addView(label("MASTER VOL", 9f))
-        val masterBar = SeekBar(this).apply { max = 100; progress = (masterGain * 100).toInt().coerceIn(0, 100) }
-        masterBar.setOnSeekBarChangeListener(simpleSeek {
-            masterGain = it / 100f
-            sessionPrefs.edit().putFloat("master_gain", masterGain).apply()
-            applyDeckVolumes()
-        })
-        master.addView(masterBar, LinearLayout.LayoutParams(dp(110), dp(28)))
-        strip.addView(master)
-
-        val cross = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(8), 0, 0, 0)
-        }
-        cross.addView(label("CROSSFADER   A/C  ◀────●────▶  B/D", 9f,
-            Color.rgb(45, 205, 255)))
-        val crossBar = SeekBar(this).apply { max = 100; progress = (crossfader * 100).toInt().coerceIn(0, 100) }
-        crossBar.setOnSeekBarChangeListener(simpleSeek {
-            crossfader = it / 100f
-            sessionPrefs.edit().putFloat("crossfader", crossfader).apply()
-            applyDeckVolumes()
-        })
-        cross.addView(crossBar, LinearLayout.LayoutParams(0, dp(28), 1f))
-        strip.addView(cross, LinearLayout.LayoutParams(0,
-            LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-        recordButton = button(if (mixRecorder == null) "REC" else "STOP REC") {
-            toggleRecording()
-        }
-        strip.addView(recordButton, LinearLayout.LayoutParams(dp(88), dp(42)))
-        return strip
-    }
-
     private fun toggleRecording() {
         if (mixRecorder != null) {
             mixRecorder?.stop()
@@ -952,39 +876,6 @@ class MainActivity : Activity() {
             putExtra(Intent.EXTRA_TITLE, "DJ_FULANI_PRO_MIX.wav")
         }
         startActivityForResult(intent, REQUEST_RECORD_OUTPUT)
-    }
-
-    private fun rebuildConsole() {
-        recordButton?.text = if (mixRecorder == null) "REC" else "STOP REC"
-    }
-
-    private fun createSamplerSection(): View {
-        val panel = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(7), dp(7), dp(7), dp(7))
-            setBackgroundColor(Color.rgb(18, 28, 43))
-        }
-        panel.addView(label("PERFORMANCE SAMPLER • 8 PADS", 13f,
-            Color.rgb(255, 205, 50)))
-        panel.addView(label("Tap a pad to play. Hold a pad to load a sample.", 9f, Color.LTGRAY))
-        for (row in 0..1) {
-            val rowLayout = LinearLayout(this).apply {
-                orientation = LinearLayout.HORIZONTAL
-            }
-            for (column in 0..3) {
-                val index = row * 4 + column
-                val pad = button("PAD ${index + 1}\nLOAD") { playSampler(index) }
-                pad.setOnLongClickListener {
-                    openSamplerPicker(index)
-                    true
-                }
-                samplerPads[index].button = pad
-                rowLayout.addView(pad, LinearLayout.LayoutParams(0, dp(52), 1f)
-                    .apply { setMargins(dp(2), dp(2), dp(2), dp(2)) })
-            }
-            panel.addView(rowLayout)
-        }
-        return panel
     }
 
     private fun simpleSeek(onValue: (Int) -> Unit) =
