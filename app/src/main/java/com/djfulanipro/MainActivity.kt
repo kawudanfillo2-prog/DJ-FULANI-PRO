@@ -151,7 +151,7 @@ class MainActivity : Activity() {
         window.navigationBarColor = Color.rgb(6, 10, 17)
         val audioReady = try { NativeAudioBridge.nativeStartEngine() } catch (_: Exception) { false }
         if (!audioReady) Toast.makeText(this, "Native audio engine could not start on this device.", Toast.LENGTH_LONG).show()
-        buildConsole()
+        buildNextGenConsole()
         mainHandler.post(progressTask)
     }
 
@@ -245,6 +245,113 @@ class MainActivity : Activity() {
         root.addView(createMasterStrip())
         setContentView(root)
         showPage(activePage)
+    }
+
+    /**
+     * NextGen single-screen workspace based on the supplied DJ Studio reference.
+     * Existing deck/audio controls are reused; this is a presentation/layout change,
+     * not a replacement of the audio engine.
+     */
+    private fun buildNextGenConsole() {
+        deckViews.clear()
+        for (index in 0..3) deckViews.add(createDeck(index))
+
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(6), dp(5), dp(6), dp(5))
+            setBackgroundColor(Color.rgb(4, 8, 15))
+        }
+
+        val header = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(5), dp(3), dp(5), dp(3))
+            setBackgroundColor(Color.rgb(8, 14, 25))
+        }
+        header.addView(ImageView(this).apply {
+            setImageResource(R.drawable.ic_dj_fulani_mark)
+            scaleType = ImageView.ScaleType.FIT_CENTER
+        }, LinearLayout.LayoutParams(dp(38), dp(38)))
+        header.addView(LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            addView(label("DJ FULANI", 18f, Color.WHITE))
+            addView(label("NEXTGEN STUDIO  •  PRO", 8f, Color.rgb(0, 190, 255)))
+        }, LinearLayout.LayoutParams(0, dp(42), 1f))
+        header.addView(button("VIDEO") {
+            startActivity(Intent(this, VideoDjActivity::class.java))
+        })
+        header.addView(button("STEMS") {
+            startActivity(Intent(this, StemSeparationActivity::class.java))
+        })
+        header.addView(button("SETTINGS") { showPage("SETTINGS") })
+        root.addView(header)
+
+        val navScroll = HorizontalScrollView(this).apply {
+            isHorizontalScrollBarEnabled = false
+        }
+        val nav = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setPadding(0, dp(3), 0, dp(3))
+        }
+        listOf("STUDIO", "4 DECK", "WAVEFORM", "CUE", "SAMPLER", "SETTINGS").forEach { page ->
+            nav.addView(button(page) {
+                when (page) {
+                    "STUDIO" -> showPage("CLASSIC")
+                    else -> showPage(page)
+                }
+            }, LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT, dp(36)
+            ).apply { setMargins(dp(2), 0, dp(2), 0) })
+        }
+        navScroll.addView(nav)
+        root.addView(navScroll)
+
+        pageHost = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(2), dp(2), dp(2), dp(4))
+        }
+        val contentScroll = ScrollView(this).apply {
+            isFillViewport = false
+            addView(pageHost)
+            setBackgroundColor(Color.rgb(4, 8, 15))
+        }
+        root.addView(contentScroll, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f
+        ))
+
+        val wavePanel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(5), dp(5), dp(5), dp(5))
+            setBackgroundColor(Color.rgb(8, 15, 27))
+        }
+        wavePanel.addView(label("DUAL LIVE WAVEFORM  •  DECK A / DECK B", 10f,
+            Color.rgb(0, 190, 255)))
+        dualWaveformView = DualWaveformView(this)
+        wavePanel.addView(dualWaveformView, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, dp(112)
+        ))
+        pageHost?.addView(wavePanel)
+
+        val deckRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.TOP
+        }
+        for (index in 0..1) {
+            deckRow.addView(deckViews[index], LinearLayout.LayoutParams(
+                0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f
+            ).apply { setMargins(dp(2), dp(3), dp(2), dp(3)) })
+        }
+        pageHost?.addView(deckRow)
+
+        pageHost?.addView(label("MASTER MIXER  •  CROSSFADER  •  RECORDING", 10f,
+            Color.rgb(0, 190, 255)))
+        pageHost?.addView(createMasterStrip())
+
+        pageHost?.addView(label("PERFORMANCE  •  SAMPLER", 10f,
+            Color.rgb(205, 80, 255)))
+        pageHost?.addView(createSamplerSection())
+
+        setContentView(root)
     }
 
     private fun showModeMenu() {
