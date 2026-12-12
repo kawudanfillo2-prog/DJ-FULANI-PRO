@@ -480,7 +480,7 @@ class MainActivity : Activity() {
                 "● RECORD" -> Color.rgb(239, 25, 70)
                 else -> Color.rgb(53, 76, 106)
             }
-            row.addView(dashboardButton(name, accent) {
+            val tabButton = dashboardButton(name, accent) {
                 when (name) {
                     "● RECORD" -> toggleRecording()
                     "SAMPLER" -> toast("Sampler pads are displayed below.")
@@ -489,7 +489,9 @@ class MainActivity : Activity() {
                     "AUTOMIX" -> toast("Automix is not available yet.")
                     else -> toast("$name controls are displayed in the workstation.")
                 }
-            }, LinearLayout.LayoutParams(0, dp(36), 1f).apply {
+            }
+            if (name == "● RECORD") recordButton = tabButton
+            row.addView(tabButton, LinearLayout.LayoutParams(0, dp(36), 1f).apply {
                 setMargins(dp(1), dp(1), dp(1), dp(1))
             })
         }
