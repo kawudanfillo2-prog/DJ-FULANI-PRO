@@ -129,6 +129,7 @@ class MainActivity : Activity() {
                 val fraction = if (duration > 0L) position.toFloat() / duration else 0f
                 deck.waveform.setPlaybackPosition(fraction)
                 deck.turntable.setPlaying(playing)
+                deck.turntable.setBpm(deck.bpm)
                 if (index < 2) {
                     dualWaveformView?.setPositions(
                         decks.getOrNull(0)?.let { d ->
@@ -363,6 +364,8 @@ class MainActivity : Activity() {
         val statusParent = deck.status.parent as? ViewGroup
         statusParent?.removeView(deck.status)
         val bpmParent = deck.bpmButton.parent as? ViewGroup
+        val oldMetaParent = bpmParent?.parent as? ViewGroup
+        oldMetaParent?.removeView(bpmParent)
         bpmParent?.removeView(deck.bpmButton)
 
         val row = LinearLayout(this).apply {
@@ -1333,6 +1336,7 @@ class MainActivity : Activity() {
                 } else {
                     current.bpm = result.bpm
                     current.beatZeroMs = result.beatZeroMs
+                    current.turntable.setBpm(result.bpm)
                     current.bpmButton.text = "BPM %.1f".format(result.bpm)
                     current.waveformData = result.waveform.copyOf()
                     current.waveform.setWaveform(result.waveform)
