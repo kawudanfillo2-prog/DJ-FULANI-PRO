@@ -41,6 +41,12 @@ internal class TurntableView(context: Context, private val accent: Int) : View(c
     }
     private var angle = 0f
     private var playing = false
+    private var bpm = 0f
+
+    fun setBpm(value: Float) {
+        bpm = value
+        invalidate()
+    }
 
     fun setPlaying(value: Boolean) {
         playing = value
@@ -83,7 +89,7 @@ internal class TurntableView(context: Context, private val accent: Int) : View(c
         canvas.drawCircle(cx, cy, radius * 0.31f, outer)
         canvas.drawCircle(cx, cy, radius * 0.27f, vinyl)
         canvas.drawCircle(cx, cy, radius * 0.045f, tick)
-        canvas.drawText("128.0", cx, cy + 3f, labelPaint)
+        canvas.drawText(if (bpm > 0f) "%.1f".format(bpm) else "--.-", cx, cy + 3f, labelPaint)
         canvas.drawText("BPM", cx, cy + radius * 0.17f, subPaint)
     }
 }
