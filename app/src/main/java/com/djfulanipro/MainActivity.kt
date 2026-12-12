@@ -585,8 +585,17 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER
         }
         pitchPanel.addView(label("PITCH", 8f, Color.LTGRAY).apply { gravity = Gravity.CENTER })
-        val pitch = SeekBar(this).apply { max = 200; progress = 100 }
-        pitchPanel.addView(pitch, LinearLayout.LayoutParams(dp(70), dp(28)))
+        val pitchValue = label("%+.1f%%".format(0f), 8f, Color.LTGRAY).apply {
+            gravity = Gravity.CENTER
+        }
+        pitchPanel.addView(pitchValue)
+        val pitch = StudioFaderView(this, accent, 0.5f) { value ->
+            val percent = value * 20f - 10f
+            decks.getOrNull(index)?.let { it.pitchPercent = percent }
+            pitchValue.text = "%+.1f%%".format(percent)
+            applyDeckSpeed(index)
+        }
+        pitchPanel.addView(pitch, LinearLayout.LayoutParams(dp(28), dp(108)))
         pitchPanel.addView(studioButton("AUTO BPM", accent) { analyzeBpm(index) },
             LinearLayout.LayoutParams(dp(70), dp(32)).apply { topMargin = dp(3) })
         pitchPanel.addView(studioButton("LOAD", accent) { openDeckPicker(index) },
@@ -629,10 +638,6 @@ class MainActivity : Activity() {
                 }
             }
             override fun onProgressChanged(bar: SeekBar?, progress: Int, fromUser: Boolean) { }
-        })
-        pitch.setOnSeekBarChangeListener(simpleSeek {
-            deck.pitchPercent = (it - 100) / 10f
-            applyDeckSpeed(index)
         })
         player.addListener(object : Player.Listener {
             override fun onPlaybackStateChanged(playbackState: Int) {
