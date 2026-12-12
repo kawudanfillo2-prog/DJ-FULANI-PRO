@@ -6,38 +6,45 @@ import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.RectF
 import android.view.View
+import kotlin.math.cos
 import kotlin.math.min
+import kotlin.math.sin
 
-/** Neon BPM platter styled for the DJ Studio NextGen reference surface. */
+/** Neon-rimmed jog wheel used by the two main NextGen decks. */
 internal class TurntableView(context: Context, private val accent: Int) : View(context) {
-    private val shell = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(11, 17, 28) }
-    private val vinyl = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(5, 9, 16) }
+    private val rim = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeWidth = 6f
+    }
+    private val outer = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(60, 72, 91) }
+    private val vinyl = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(8, 12, 20) }
     private val groove = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.rgb(38, 49, 65); style = Paint.Style.STROKE; strokeWidth = 1f
+        color = Color.rgb(43, 53, 69)
+        style = Paint.Style.STROKE
+        strokeWidth = 1f
     }
-    private val neon = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = accent; style = Paint.Style.STROKE; strokeWidth = 5f
+    private val tick = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = accent
+        strokeWidth = 3f
+        strokeCap = Paint.Cap.ROUND
     }
-    private val marker = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = accent; strokeWidth = 5f; strokeCap = Paint.Cap.ROUND
+    private val labelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.WHITE
+        textAlign = Paint.Align.CENTER
+        textSize = 20f
+        isFakeBoldText = true
     }
-    private val centerText = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.WHITE; textAlign = Paint.Align.CENTER; textSize = 28f; isFakeBoldText = true
+    private val subPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.rgb(185, 205, 228)
+        textAlign = Paint.Align.CENTER
+        textSize = 10f
     }
-    private val subText = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.rgb(184, 201, 224); textAlign = Paint.Align.CENTER; textSize = 13f
-    }
-    private val bounds = RectF()
     private var angle = 0f
-    private var bpm = 0f
+    private var playing = false
 
-    fun setBpm(value: Float) {
-        bpm = value
-        invalidate()
-    }
-
-    fun setPlaying(playing: Boolean) {
-        if (playing) angle = (angle + 3.2f) % 360f
+    fun setPlaying(value: Boolean) {
+        playing = value
+        if (playing) angle = (angle + 10f) % 360f
         invalidate()
     }
 
@@ -45,26 +52,38 @@ internal class TurntableView(context: Context, private val accent: Int) : View(c
         super.onDraw(canvas)
         val cx = width / 2f
         val cy = height / 2f
-        val radius = min(width, height) * 0.43f
-        canvas.drawCircle(cx, cy, radius + 7f, shell)
-        canvas.drawCircle(cx, cy, radius, vinyl)
-        bounds.set(cx - radius + 2f, cy - radius + 2f, cx + radius - 2f, cy + radius - 2f)
-        neon.strokeWidth = (radius * 0.035f).coerceAtLeast(3f)
-        canvas.drawArc(bounds, 135f, 270f, false, neon)
-        for (ring in 1..6) {
-            val r = radius * (0.36f + ring * 0.075f)
+        val radius = min(width, height) * 0.44f
+        val bounds = RectF(cx - radius + 3f, cy - radius + 3f, cx + radius - 3f, cy + radius - 3f)
+
+        canvas.drawCircle(cx, cy, radius + 2f, outer)
+        rim.color = accent
+        rim.strokeWidth = 5f
+        canvas.drawArc(bounds, 0f, 360f, false, rim)
+        canvas.drawCircle(cx, cy, radius - 6f, vinyl)
+        for (ring in 1..9) {
+            val r = radius * (0.35f + ring * 0.055f)
             canvas.drawCircle(cx, cy, r, groove)
         }
         canvas.save()
         canvas.rotate(angle, cx, cy)
-        canvas.drawLine(cx, cy - radius * 0.78f, cx, cy - radius * 0.98f, marker)
+        for (mark in 0..11) {
+            val a = Math.toRadians(mark * 30.0)
+            val inner = radius * 0.84f
+            val outerRadius = if (mark % 3 == 0) radius * 0.96f else radius * 0.90f
+            canvas.drawLine(
+                cx + cos(a).toFloat() * inner,
+                cy + sin(a).toFloat() * inner,
+                cx + cos(a).toFloat() * outerRadius,
+                cy + sin(a).toFloat() * outerRadius,
+                tick
+            )
+        }
         canvas.restore()
-        val inner = radius * 0.55f
-        canvas.drawCircle(cx, cy, inner, shell)
-        canvas.drawCircle(cx, cy, inner, groove)
-        centerText.textSize = (radius * 0.34f).coerceIn(18f, 34f)
-        canvas.drawText(if (bpm > 0f) "%.1f".format(bpm) else "--.-", cx, cy + centerText.textSize * 0.18f, centerText)
-        subText.textSize = (radius * 0.16f).coerceIn(10f, 15f)
-        canvas.drawText("BPM", cx, cy + radius * 0.34f, subText)
+
+        canvas.drawCircle(cx, cy, radius * 0.31f, outer)
+        canvas.drawCircle(cx, cy, radius * 0.27f, vinyl)
+        canvas.drawCircle(cx, cy, radius * 0.045f, tick)
+        canvas.drawText("128.0", cx, cy + 3f, labelPaint)
+        canvas.drawText("BPM", cx, cy + radius * 0.17f, subPaint)
     }
 }
