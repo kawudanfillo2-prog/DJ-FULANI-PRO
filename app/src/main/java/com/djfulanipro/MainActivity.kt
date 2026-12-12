@@ -747,41 +747,40 @@ class MainActivity : Activity() {
     private fun createMasterPanel(): View {
         val panel = studioPanel(Color.rgb(12, 17, 29))
         panel.addView(label("MASTER", 13f, Color.WHITE))
-        val gain = SeekBar(this).apply {
-            max = 100
-            progress = (masterGain * 100f).toInt().coerceIn(0, 100)
-        }
-        gain.setOnSeekBarChangeListener(simpleSeek {
-            masterGain = it / 100f
-            sessionPrefs.edit().putFloat("master_gain", masterGain).apply()
-            applyDeckVolumes()
-        })
-        panel.addView(gain, LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.MATCH_PARENT, dp(32)
-        ))
-        val meter = LinearLayout(this).apply {
+        val controls = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
+        }
+        controls.addView(StudioFaderView(this, Color.rgb(0, 190, 255), masterGain) { value ->
+            masterGain = value
+            sessionPrefs.edit().putFloat("master_gain", masterGain).apply()
+            applyDeckVolumes()
+        }, LinearLayout.LayoutParams(dp(34), dp(106)))
+        val meter = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
         }
         repeat(8) { i ->
             val meterBar = View(this).apply {
                 background = GradientDrawable().apply {
-                    setColor(if (i > 5) Color.rgb(255, 170, 35) else Color.rgb(30, 205, 105))
+                    setColor(when (i) {
+                        in 0..3 -> Color.rgb(30, 205, 105)
+                        in 4..5 -> Color.rgb(239, 185, 32)
+                        else -> Color.rgb(242, 61, 73)
+                    })
                     cornerRadius = dp(2).toFloat()
                 }
+                alpha = if (i < (masterGain * 8f).toInt()) 1f else 0.22f
             }
-            meter.addView(meterBar, LinearLayout.LayoutParams(0, dp(32 + (i % 3) * 8), 1f)
+            meter.addView(meterBar, LinearLayout.LayoutParams(0, dp(26 + i * 5), 1f)
                 .apply { setMargins(dp(1), 0, dp(1), 0) })
         }
-        panel.addView(meter)
-        panel.addView(studioButton("● RECORD MIX", Color.rgb(255, 55, 85)) { toggleRecording() },
-            LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(38))
-                .apply { topMargin = dp(5) })
-        panel.addView(studioButton("CROSSFADE A  ◀  ▶  B", Color.rgb(0, 190, 255)) {
-            crossfader = if (crossfader < 0.5f) 1f else 0f
-            sessionPrefs.edit().putFloat("crossfader", crossfader).apply()
-            applyDeckVolumes()
-        }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(34))
+        controls.addView(meter, LinearLayout.LayoutParams(0, dp(100), 1f))
+        panel.addView(controls)
+        panel.addView(label("MASTER VOLUME", 8f, Color.LTGRAY).apply { gravity = Gravity.CENTER })
+        panel.addView(studioButton("● RECORD MIX", Color.rgb(235, 34, 62)) {
+            toggleRecording()
+        }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(32))
             .apply { topMargin = dp(3) })
         return panel
     }
@@ -792,23 +791,31 @@ class MainActivity : Activity() {
         panel.addView(label("Tap to play  •  Hold to load", 8f, Color.LTGRAY))
         val names = arrayOf("KICK", "SNARE", "CLAP", "HAT", "HORN", "SCRATCH", "AIR HORN", "RISER")
         val colors = intArrayOf(
-            Color.rgb(230, 25, 70), Color.rgb(240, 104, 20),
-            Color.rgb(195, 160, 15), Color.rgb(20, 160, 65),
-            Color.rgb(10, 110, 220), Color.rgb(135, 35, 230),
-            Color.rgb(0, 160, 190), Color.rgb(205, 20, 130)
+            Color.rgb(230, 18, 58), Color.rgb(238, 85, 20),
+            Color.rgb(198, 158, 8), Color.rgb(14, 151, 53),
+            Color.rgb(0, 94, 220), Color.rgb(125, 25, 218),
+            Color.rgb(0, 151, 180), Color.rgb(205, 10, 125)
         )
         for (rowIndex in 0..1) {
             val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
             for (column in 0..3) {
                 val index = rowIndex * 4 + column
-                val pad = studioButton(names[index] + "\nLOAD", colors[index]) { playSampler(index) }
-                pad.textSize = 9f
-                pad.setOnLongClickListener {
-                    openSamplerPicker(index)
-                    true
+                val pad = studioButton(names[index], colors[index]) { playSampler(index) }.apply {
+                    textSize = 9f
+                    background = GradientDrawable(
+                        GradientDrawable.Orientation.TL_BR,
+                        intArrayOf(colors[index], Color.rgb(21, 25, 41))
+                    ).apply {
+                        cornerRadius = dp(8).toFloat()
+                        setStroke(dp(1), colors[index])
+                    }
+                    setOnLongClickListener {
+                        openSamplerPicker(index)
+                        true
+                    }
                 }
                 samplerPads[index].button = pad
-                row.addView(pad, LinearLayout.LayoutParams(0, dp(57), 1f)
+                row.addView(pad, LinearLayout.LayoutParams(0, dp(58), 1f)
                     .apply { setMargins(dp(2), dp(2), dp(2), dp(2)) })
             }
             panel.addView(row)
