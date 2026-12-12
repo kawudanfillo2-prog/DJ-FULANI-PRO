@@ -71,7 +71,7 @@ internal class NeonKnobView(
         canvas.drawArc(bounds, 135f, 270f * value, false, ringPaint)
 
         canvas.drawCircle(cx, cy, radius - 5f, bodyPaint)
-        val angle = Math.toRadians((135f + 270f * value - 90f).toDouble())
+        val angle = Math.toRadians((135f + 270f * value).toDouble())
         val px = cx + cos(angle).toFloat() * (radius - 8f)
         val py = cy + sin(angle).toFloat() * (radius - 8f)
         canvas.drawLine(cx, cy, px, py, pointerPaint)
@@ -87,7 +87,7 @@ internal class NeonKnobView(
                 val cx = width / 2f
                 val cy = min(width.toFloat(), (height - 30f).coerceAtLeast(24f)) * 0.39f + 11f
                 val angle = Math.toDegrees(atan2((event.y - cy).toDouble(), (event.x - cx).toDouble()))
-                var normalized = ((angle + 135.0 + 360.0) % 360.0) / 270.0
+                var normalized = ((angle - 135.0 + 360.0) % 360.0) / 270.0
                 normalized = normalized.coerceIn(0.0, 1.0)
                 value = normalized.toFloat()
                 onChanged(value)
