@@ -21,6 +21,7 @@ import android.provider.OpenableColumns
 import android.text.InputType
 import android.view.Gravity
 import android.view.View
+import android.view.ViewGroup
 import android.widget.Button
 import android.widget.EditText
 import android.widget.ImageView
@@ -106,6 +107,8 @@ class MainActivity : Activity() {
     private val deckViews = ArrayList<View>(4)
     private var recordButton: Button? = null
     private var dualWaveformView: DualWaveformView? = null
+    private var studioRecordingClock: TextView? = null
+    private var recordingStartedAtMs = 0L
     private var nowPlayingLabel: TextView? = null
     private var nowPlayingClock: TextView? = null
     private var nowPlayingProgress: SeekBar? = null
@@ -166,6 +169,9 @@ class MainActivity : Activity() {
                 nowPlayingProgress?.progress = 0
             }
             maintainSyncLock()
+            val elapsedSeconds = if (mixRecorder != null && recordingStartedAtMs > 0L)
+                ((System.currentTimeMillis() - recordingStartedAtMs) / 1000L).coerceAtLeast(0L) else 0L
+            studioRecordingClock?.text = "● %02d:%02d".format(elapsedSeconds / 60L, elapsedSeconds % 60L)
             mainHandler.postDelayed(this, 100)
         }
     }
@@ -1084,7 +1090,8 @@ class MainActivity : Activity() {
         if (mixRecorder != null) {
             mixRecorder?.stop()
             mixRecorder = null
-            recordButton?.text = "REC"
+            recordingStartedAtMs = 0L
+            recordButton?.text = "RECORD"
             toast("Recording stopped. WAV mix saved.")
             return
         }
@@ -1138,7 +1145,8 @@ class MainActivity : Activity() {
                 onStopped = { bytes, droppedFrames ->
                     runOnUiThread {
                         mixRecorder = null
-                        recordButton?.text = "REC"
+                        recordingStartedAtMs = 0L
+                        recordButton?.text = "RECORD"
                         val savedMessage = "WAV mix saved • ${bytes / 1024} KB"
                         if (droppedFrames > 0L) {
                             val lostMs = droppedFrames * 1000L /
@@ -1159,7 +1167,8 @@ class MainActivity : Activity() {
             )
             if (recorder.start()) {
                 mixRecorder = recorder
-                recordButton?.text = "STOP REC"
+                recordingStartedAtMs = System.currentTimeMillis()
+                recordButton?.text = "● STOP"
                 toast("MASTER RECORDING STARTED")
             }
             return
