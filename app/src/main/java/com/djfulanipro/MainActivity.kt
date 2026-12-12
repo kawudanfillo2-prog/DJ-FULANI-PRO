@@ -200,16 +200,10 @@ class MainActivity : Activity() {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
         }
-        decksRow.addView(createDashboardDeck(0), LinearLayout.LayoutParams(0, 0, 1f).apply {
-            height = 0
-            weight = 1f
-        })
+        decksRow.addView(createDashboardDeck(0), LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f))
         decksRow.addView(createDashboardMixer(), LinearLayout.LayoutParams(dp(184),
             LinearLayout.LayoutParams.MATCH_PARENT))
-        decksRow.addView(createDashboardDeck(1), LinearLayout.LayoutParams(0, 0, 1f).apply {
-            height = 0
-            weight = 1f
-        })
+        decksRow.addView(createDashboardDeck(1), LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f))
         root.addView(decksRow, LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT, 0, 1.55f))
         root.addView(createDashboardToolTabs(), LinearLayout.LayoutParams(
@@ -256,7 +250,7 @@ class MainActivity : Activity() {
             addView(label("DJ FULANI PRO", 17f, Color.WHITE))
             addView(label("PRO DJ WORKSTATION", 7f, Color.rgb(50, 190, 255)))
         }, LinearLayout.LayoutParams(0, dp(42), 1f))
-        bar.addView(button("♛ PRO") { showModeMenu() })
+        bar.addView(button("♛ PRO") { toast("DJ FULANI PRO • Professional DJ workstation") })
         bar.addView(button("◖))") { toast("Connect headphones to monitor the mix.") })
         bar.addView(label("● 00:00:00", 10f, Color.WHITE))
         bar.addView(button("▮▮") { toast("Waveform display is shown across the top.") })
@@ -1083,9 +1077,7 @@ class MainActivity : Activity() {
                     }
                 }
                 samplerPads[index].button = pad
-                rowLayout.addView(pad, LinearLayout.LayoutParams(0, 0, 1f).apply {
-                    height = 0
-                    weight = 1f
+                rowLayout.addView(pad, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f).apply {
                     setMargins(dp(2), dp(2), dp(2), dp(2))
                 })
             }
