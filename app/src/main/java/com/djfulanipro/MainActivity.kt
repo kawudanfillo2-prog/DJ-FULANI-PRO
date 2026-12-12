@@ -109,6 +109,7 @@ class MainActivity : Activity() {
     private var nowPlayingLabel: TextView? = null
     private var nowPlayingClock: TextView? = null
     private var nowPlayingProgress: SeekBar? = null
+    private var nowPlayingDeckIndex = 0
     private val sessionPrefs by lazy { getSharedPreferences("dj_fulani_session", MODE_PRIVATE) }
 
     private val progressTask = object : Runnable {
@@ -147,6 +148,7 @@ class MainActivity : Activity() {
                 d.loaded && (if (d.audioMode) d.audioPlaying else d.player.isPlaying)
             }.takeIf { it >= 0 } ?: decks.indexOfFirst { it.loaded }
             if (activeIndex in decks.indices) {
+                nowPlayingDeckIndex = activeIndex
                 val active = decks[activeIndex]
                 val duration = if (active.audioMode) active.durationMs else active.player.duration
                 val position = currentPositionMs(activeIndex)
@@ -836,6 +838,30 @@ class MainActivity : Activity() {
         nowInfo.addView(nowPlayingProgress, LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT, dp(18)
         ))
+        nowPlayingProgress?.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onStartTrackingTouch(bar: SeekBar?) {
+                if (nowPlayingDeckIndex in decks.indices) decks[nowPlayingDeckIndex].dragging = true
+            }
+            override fun onStopTrackingTouch(bar: SeekBar?) {
+                if (nowPlayingDeckIndex in decks.indices) {
+                    val d = decks[nowPlayingDeckIndex]
+                    d.dragging = false
+                    if (d.loaded) {
+                        if (d.audioMode) seekAudioDeck(nowPlayingDeckIndex, d.seek.progress.toLong(), d.audioPlaying)
+                        else d.player.seekTo(d.seek.progress.toLong())
+                    }
+                }
+            }
+            override fun onProgressChanged(bar: SeekBar?, progress: Int, fromUser: Boolean) {
+                if (fromUser && nowPlayingDeckIndex in decks.indices) {
+                    val d = decks[nowPlayingDeckIndex]
+                    if (d.loaded) {
+                        if (d.audioMode) seekAudioDeck(nowPlayingDeckIndex, progress.toLong(), d.audioPlaying)
+                        else d.player.seekTo(progress.toLong())
+                    }
+                }
+            }
+        })
         playing.addView(nowInfo, LinearLayout.LayoutParams(0, dp(44), 1f))
         nowPlayingClock = label("--:-- / --:--", 8f, Color.LTGRAY).apply {
             gravity = Gravity.CENTER
