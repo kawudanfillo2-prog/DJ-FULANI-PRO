@@ -89,6 +89,7 @@ class MainActivity : Activity() {
     )
 
     private data class SamplerPad(
+        var mediaUri: Uri? = null,
         var player: MediaPlayer? = null,
         var ready: Boolean = false,
         var name: String = "EMPTY",
@@ -107,6 +108,7 @@ class MainActivity : Activity() {
     private var recordButton: Button? = null
     private var dualWaveformView: DualWaveformView? = null
     private var activePage = "CLASSIC"
+    private val sessionPrefs by lazy { getSharedPreferences("dj_fulani_session", MODE_PRIVATE) }
 
     private val progressTask = object : Runnable {
         override fun run() {
@@ -151,8 +153,42 @@ class MainActivity : Activity() {
         window.navigationBarColor = Color.rgb(6, 10, 17)
         val audioReady = try { NativeAudioBridge.nativeStartEngine() } catch (_: Exception) { false }
         if (!audioReady) Toast.makeText(this, "Native audio engine could not start on this device.", Toast.LENGTH_LONG).show()
+        masterGain = sessionPrefs.getFloat("master_gain", 0.9f)
+        crossfader = sessionPrefs.getFloat("crossfader", 0.5f)
+        activePage = sessionPrefs.getString("active_page", "CLASSIC") ?: "CLASSIC"
         buildNextGenConsole()
+        restoreSavedSession()
         mainHandler.post(progressTask)
+    }
+
+    private fun restoreSavedSession() {
+        for (index in 0..3) {
+            val saved = sessionPrefs.getString("deck_uri_$index", null) ?: continue
+            try { loadTrack(index, Uri.parse(saved)) } catch (_: Exception) {
+                toast("Saved Deck ${'A' + index} file is no longer available. Please load it again.")
+            }
+        }
+        for (index in 0..7) {
+            val saved = sessionPrefs.getString("sampler_uri_$index", null) ?: continue
+            try { loadSampler(index, Uri.parse(saved)) } catch (_: Exception) {
+                toast("Saved sampler Pad ${index + 1} file is no longer available.")
+            }
+        }
+        applyDeckVolumes()
+    }
+
+    private fun saveSessionState() {
+        val editor = sessionPrefs.edit()
+            .putFloat("master_gain", masterGain)
+            .putFloat("crossfader", crossfader)
+            .putString("active_page", activePage)
+        decks.forEachIndexed { index, deck ->
+            deck.mediaUri?.let { editor.putString("deck_uri_$index", it.toString()) }
+        }
+        samplerPads.forEachIndexed { index, pad ->
+            pad.mediaUri?.let { editor.putString("sampler_uri_$index", it.toString()) }
+        }
+        editor.apply()
     }
 
     private fun dp(value: Int): Int =
@@ -372,6 +408,7 @@ class MainActivity : Activity() {
 
     private fun showPage(page: String) {
         activePage = page
+        sessionPrefs.edit().putString("active_page", page).apply()
         val host = pageHost ?: return
         host.removeAllViews()
         when (page) {
@@ -912,6 +949,7 @@ class MainActivity : Activity() {
         val masterBar = SeekBar(this).apply { max = 100; progress = 90 }
         masterBar.setOnSeekBarChangeListener(simpleSeek {
             masterGain = it / 100f
+            sessionPrefs.edit().putFloat("master_gain", masterGain).apply()
             applyDeckVolumes()
         })
         master.addView(masterBar, LinearLayout.LayoutParams(dp(110), dp(28)))
@@ -926,6 +964,7 @@ class MainActivity : Activity() {
         val crossBar = SeekBar(this).apply { max = 100; progress = 50 }
         crossBar.setOnSeekBarChangeListener(simpleSeek {
             crossfader = it / 100f
+            sessionPrefs.edit().putFloat("crossfader", crossfader).apply()
             applyDeckVolumes()
         })
         cross.addView(crossBar, LinearLayout.LayoutParams(0, dp(28), 1f))
@@ -1095,6 +1134,7 @@ class MainActivity : Activity() {
         NativeAudioBridge.nativeClearDeck(index)
         deck.analysisToken++
         deck.mediaUri = uri
+        sessionPrefs.edit().putString("deck_uri_$index", uri.toString()).apply()
         deck.player.stop()
         deck.player.clearMediaItems()
         deck.loaded = false
@@ -1508,6 +1548,8 @@ class MainActivity : Activity() {
 
     private fun loadSampler(index: Int, uri: Uri) {
         val pad = samplerPads[index]
+        pad.mediaUri = uri
+        sessionPrefs.edit().putString("sampler_uri_$index", uri.toString()).apply()
         try { pad.player?.release() } catch (_: Exception) { }
         pad.player = null
         pad.ready = false
@@ -1566,6 +1608,7 @@ class MainActivity : Activity() {
     }
 
     override fun onDestroy() {
+        saveSessionState()
         mainHandler.removeCallbacks(progressTask)
         decks.forEachIndexed { index, deck ->
             try { deck.decoder?.stop() } catch (_: Exception) { }
