@@ -8,45 +8,38 @@ import android.view.View
 import kotlin.math.max
 import kotlin.math.min
 
-/**
- * DJ-style dual vertical waveform display. A red playhead stays fixed at the
- * center while each deck's waveform scrolls beneath it.
- */
+/** Two horizontal, side-by-side deck waveforms for the NextGen studio header. */
 internal class DualWaveformView(context: Context) : View(context) {
-    private val divider = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.rgb(48, 58, 73)
+    private val centerLine = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.rgb(43, 57, 76)
         strokeWidth = 1f
     }
-    private val playhead = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.rgb(255, 54, 73)
-        strokeWidth = 2.5f
+    private val marker = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.WHITE
+        strokeWidth = 2f
     }
-    private val bar = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        strokeWidth = 2.2f
+    private val leftPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.rgb(0, 190, 255)
+        strokeWidth = 2.5f
         strokeCap = Paint.Cap.ROUND
     }
-    private val titlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.WHITE
-        textSize = 11f
-        textAlign = Paint.Align.CENTER
-        isFakeBoldText = true
+    private val rightPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.rgb(255, 38, 177)
+        strokeWidth = 2.5f
+        strokeCap = Paint.Cap.ROUND
     }
-    private var left = FloatArray(160) { 0.04f }
-    private var right = FloatArray(160) { 0.04f }
+    private var left = FloatArray(160) { 0.035f }
+    private var right = FloatArray(160) { 0.035f }
     private var leftPosition = 0f
     private var rightPosition = 0f
-    private var leftName = "DECK A"
-    private var rightName = "DECK B"
 
     fun setDeckData(index: Int, values: FloatArray, position: Float, name: String) {
         if (index == 0) {
             left = values.copyOf()
             leftPosition = position.coerceIn(0f, 1f)
-            leftName = name
         } else if (index == 1) {
             right = values.copyOf()
             rightPosition = position.coerceIn(0f, 1f)
-            rightName = name
         }
         invalidate()
     }
@@ -59,41 +52,38 @@ internal class DualWaveformView(context: Context) : View(context) {
 
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
+        canvas.drawColor(Color.rgb(4, 9, 18))
         val half = width / 2f
-        val centerY = height / 2f
-        canvas.drawColor(Color.rgb(6, 10, 17))
-        canvas.drawLine(half, 0f, half, height.toFloat(), divider)
-        canvas.drawLine(0f, centerY, width.toFloat(), centerY, playhead)
-        canvas.drawText(leftName.take(24), half * 0.5f, 20f, titlePaint)
-        canvas.drawText(rightName.take(24), half * 1.5f, 20f, titlePaint)
-        drawDeck(canvas, left, leftPosition, 0f, half)
-        drawDeck(canvas, right, rightPosition, half, half)
+        val mid = height / 2f
+        canvas.drawLine(0f, mid, width.toFloat(), mid, centerLine)
+        drawWave(canvas, left, 0f, half, mid, leftPaint, leftPosition)
+        drawWave(canvas, right, half, half, mid, rightPaint, rightPosition)
+        canvas.drawLine(half, 2f, half, height - 2f, marker)
+        val leftHead = (leftPosition * half).coerceIn(0f, half)
+        val rightHead = half + (rightPosition * half).coerceIn(0f, half)
+        canvas.drawLine(leftHead, 0f, leftHead, height.toFloat(), marker)
+        canvas.drawLine(rightHead, 0f, rightHead, height.toFloat(), marker)
     }
 
-    private fun drawDeck(canvas: Canvas, values: FloatArray, position: Float, xStart: Float, panelWidth: Float) {
-        if (values.isEmpty()) return
-        val usableHeight = (height - 38f).coerceAtLeast(1f)
-        val stepY = usableHeight / 132f
-        val middleX = xStart + panelWidth / 2f
-        val visibleCount = 132
-        for (row in 0 until visibleCount) {
-            val relative = (row.toFloat() / (visibleCount - 1)) - 0.5f
-            val trackPosition = (position + relative * 0.30f + 1f) % 1f
-            val sampleIndex = min(values.size - 1, (trackPosition * values.size).toInt())
-            val amplitude = max(0.025f, values[sampleIndex].coerceIn(0f, 1f))
-            val barWidth = amplitude * panelWidth * 0.42f
-            val y = 30f + row * stepY
-            val hue = when {
-                amplitude > 0.75f -> 8f
-                amplitude > 0.55f -> 35f
-                amplitude > 0.35f -> 110f
-                amplitude > 0.18f -> 175f
-                else -> 220f
-            }
-            bar.color = Color.HSVToColor(floatArrayOf(hue, 0.82f, 0.96f))
-            canvas.drawLine(middleX - barWidth, y, middleX + barWidth, y, bar)
+    private fun drawWave(
+        canvas: Canvas,
+        values: FloatArray,
+        startX: Float,
+        span: Float,
+        midY: Float,
+        paint: Paint,
+        position: Float
+    ) {
+        if (values.isEmpty() || span <= 0f) return
+        val count = min(values.size, span.toInt().coerceAtLeast(1))
+        val step = span / count
+        val shift = (position * values.size).toInt()
+        for (i in 0 until count) {
+            val sample = (i + shift) % values.size
+            val amplitude = max(0.025f, values[sample].coerceIn(0f, 1f))
+            val x = startX + (i + 0.5f) * step
+            val h = amplitude * (height * 0.43f)
+            canvas.drawLine(x, midY - h, x, midY + h, paint)
         }
-        canvas.drawLine(xStart + 10f, 30f, xStart + 10f, height - 8f, divider)
-        canvas.drawLine(xStart + panelWidth - 10f, 30f, xStart + panelWidth - 10f, height - 8f, divider)
     }
 }
