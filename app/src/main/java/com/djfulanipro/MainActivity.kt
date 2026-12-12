@@ -266,7 +266,11 @@ class MainActivity : Activity() {
         return wave
     }
 
-    private fun detachDashboardView(view: View) {\n        (view.parent as? android.view.ViewGroup)?.removeView(view)\n    }\n\n    private fun createDashboardDeck(index: Int): View {
+    private fun detachDashboardView(view: View) {
+        (view.parent as? android.view.ViewGroup)?.removeView(view)
+    }
+
+    private fun createDashboardDeck(index: Int): View {
         val deck = decks[index]
         val accent = if (index == 0) Color.rgb(0, 174, 255) else Color.rgb(239, 25, 171)
         val panel = dashboardPanel()
@@ -276,6 +280,7 @@ class MainActivity : Activity() {
         }
         meta.addView(label(if (index == 0) "DECK A" else "DECK B", 11f, accent),
             LinearLayout.LayoutParams(dp(55), dp(28)))
+        detachDashboardView(deck.title)
         meta.addView(deck.title.apply { textSize = 11f; maxLines = 1 },
             LinearLayout.LayoutParams(0, dp(28), 1f))
         meta.addView(button("LOAD") { openDeckPicker(index) })
@@ -408,12 +413,12 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER
             setBackgroundColor(Color.rgb(5, 10, 20))
         }
-        listOf("♫\\nLIBRARY", "☷\\nPLAYLIST", "▤\\nCRATES", "◉\\nAUTO DJ", "⚙\\nSETTINGS").forEach { item ->
+        listOf("♫\nLIBRARY", "☷\nPLAYLIST", "▤\nCRATES", "◉\nAUTO DJ", "⚙\nSETTINGS").forEach { item ->
             bar.addView(button(item) {
-                when (item.substringAfter('\\n')) {
+                when (item.substringAfter("\n")) {
                     "SETTINGS" -> showPage("SETTINGS")
                     "AUTO DJ" -> toast("Auto DJ is not available yet.")
-                    else -> toast("${item.substringAfter('\\n')} selected.")
+                    else -> toast("${item.substringAfter("\n")} selected.")
                 }
             }, LinearLayout.LayoutParams(0, dp(44), 1f))
         }
